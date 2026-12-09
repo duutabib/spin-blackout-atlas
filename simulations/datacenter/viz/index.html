@@ -1,0 +1,1093 @@
+<title>Blackout Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an electrical one-line diagram. One shared feed strip on top, four protocol bays hanging off it like racks on a busbar, evidence (summary, TLC, matrix) below. */
+:root {
+  --paper: #EEF1EF;
+  --panel: #FAFBFA;
+  --ink: #18212B;
+  --muted: #5A6570;
+  --rule: #CDD4D3;
+  --accent: #1F4FD1;
+  --mains: #2E8A57;
+  --ups: #C98410;
+  --off: #2C343D;
+  --off-ink: #E8EDF0;
+  --fault: #C42B3C;
+  --synod: #6448C0;
+  --paxos: #0D7C83;
+  --raft: #B23A6B;
+  --synod-leader: #8C5A2B;
+  --tint-mains: #E2F0E7;
+  --tint-ups: #F8EBD2;
+  --tint-fault: #F7DEE1;
+  --bare: #3D6FB6;
+  --noq: #D9DEE2;
+  --display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Public Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 36px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0F1417; --panel: #161D22; --ink: #E3E9EC; --muted: #93A0A9; --rule: #2A343B;
+    --accent: #7C9CFF; --mains: #4DBA7E; --ups: #E9A93A; --off: #05080A; --off-ink: #AEB9C1;
+    --fault: #FF5D6E; --synod: #9F88F2; --paxos: #3CB9C0; --raft: #E46E9E; --synod-leader: #D9A066;
+    --tint-mains: #15291E; --tint-ups: #2E2410; --tint-fault: #3A161C; --bare: #7FA6E8; --noq: #26303A;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0F1417; --panel: #161D22; --ink: #E3E9EC; --muted: #93A0A9; --rule: #2A343B;
+  --accent: #7C9CFF; --mains: #4DBA7E; --ups: #E9A93A; --off: #05080A; --off-ink: #AEB9C1;
+  --fault: #FF5D6E; --synod: #9F88F2; --paxos: #3CB9C0; --raft: #E46E9E; --synod-leader: #D9A066;
+  --tint-mains: #15291E; --tint-ups: #2E2410; --tint-fault: #3A161C; --bare: #7FA6E8; --noq: #26303A;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.5 var(--body); margin: 0; }
+.wrap { max-width: 1480px; margin: 0 auto; padding-inline: var(--s4); padding-block: var(--s4) var(--s6); display: flex; flex-direction: column; gap: var(--s5); }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.01em; line-height: 1.1; }
+h2 { font-size: 13px; font-weight: 700; font-stretch: 118%; text-transform: uppercase; letter-spacing: 0.08em; }
+h3 { font-size: 20px; font-weight: 750; font-stretch: 100%; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: end; justify-content: space-between; }
+header.top .lede { max-width: 70ch; color: var(--muted); margin-top: var(--s2); }
+.badge { font: 500 12px var(--mono); border: 1px solid var(--rule); padding: 2px 8px; border-radius: 3px; color: var(--muted); white-space: nowrap; }
+
+/* control strip */
+.controls { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: var(--s3) var(--s4); display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: end; }
+.field { display: flex; flex-direction: column; gap: 2px; }
+.field label { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+select, input[type=number] { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; min-height: 32px; }
+input[type=number] { width: 5.5em; }
+.btn { border: 1px solid var(--ink); background: var(--ink); color: var(--panel); border-radius: 4px; padding: 5px 14px; min-height: 32px; cursor: pointer; font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+.btn:disabled { opacity: 0.5; cursor: progress; }
+.group { display: flex; gap: var(--s2); align-items: end; flex-wrap: wrap; }
+.play { display: flex; gap: var(--s3); align-items: center; flex: 1 1 360px; min-width: 0; }
+.play input[type=range] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.clock { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; min-width: 6.5ch; text-align: right; }
+.status { font-size: 13px; color: var(--muted); min-height: 1.5em; }
+.status.err { color: var(--fault); }
+
+/* conditions */
+.conditions { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s4) var(--s5); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s2); }
+.chip { font-size: 12.5px; border: 1px solid var(--rule); border-radius: 3px; padding: 2px 8px; background: var(--panel); }
+.chip.hot { border-color: var(--fault); color: var(--fault); }
+.policy-text { margin-top: var(--s2); max-width: 62ch; }
+
+/* power */
+.bay { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.power-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s4); }
+.canvas-box { position: relative; width: 100%; min-width: 0; }
+canvas { display: block; width: 100%; cursor: crosshair; touch-action: none; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.hatch { background: repeating-linear-gradient(135deg, var(--bare) 0 2px, transparent 2px 4px); outline: 1px solid var(--bare); }
+.legend i.noq { background: var(--noq); }
+.guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3) var(--s5); margin-top: var(--s3); }
+.guide div { display: flex; flex-direction: column; gap: 2px; }
+.guide b { font: 700 13px var(--display); font-stretch: 108%; }
+.guide p { font-size: 13px; color: var(--muted); max-width: 52ch; }
+.guide p strong { color: var(--ink); font-weight: 600; }
+details.howto > summary { font: 700 13px var(--display); font-stretch: 118%; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink); }
+.stretches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
+.stretches button { font: 500 12px var(--mono); border: 1px solid var(--bare); background: transparent; border-radius: 3px; padding: 2px 8px; cursor: pointer; color: var(--ink); }
+.stretches button:hover { background: color-mix(in srgb, var(--bare) 18%, transparent); }
+.bayhead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+
+/* event logs */
+.log { list-style: none; margin: 0; padding: 0; max-height: 230px; overflow-y: auto; font-size: 12.5px; border-top: 1px solid var(--rule); }
+.log li { display: grid; grid-template-columns: 7.2ch 8px minmax(0, 1fr); gap: 8px; padding: 4px 2px; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.log li .t { font-family: var(--mono); color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.log li .d { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); align-self: center; }
+.log li[data-sev=bad] .d { background: var(--fault); }
+.log li[data-sev=bad] { color: var(--fault); }
+.log li[data-sev=warn] .d, .log li[data-sev=power] .d { background: var(--ups); }
+.log li[data-sev=good] .d, .log li[data-sev=info] .d { background: var(--mains); }
+.log .empty { color: var(--muted); grid-template-columns: 1fr; }
+
+/* protocol bays */
+.bays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.proto h3 { color: var(--pc); }
+.proto .sub { font-size: 12.5px; color: var(--muted); }
+.pill { font: 600 12px var(--body); padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--tint-mains); color: var(--mains); }
+.pill.bad { background: var(--fault); color: var(--panel); }
+.racks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.rack { border: 1px solid var(--rule); border-radius: 4px; padding: var(--s2); display: flex; flex-direction: column; gap: 4px; background: var(--tint-mains); min-width: 0; }
+.rack[data-e=Low] { background: var(--tint-ups); border-color: var(--ups); }
+.rack[data-e=Off] { background: var(--off); color: var(--off-ink); border-color: var(--off); }
+.rack .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+.rack .nm { font: 700 15px var(--display); font-stretch: 110%; }
+.rack .role { font: 600 10.5px var(--body); text-transform: uppercase; letter-spacing: 0.06em; }
+.rack .role[data-r=l] { color: var(--pc); }
+.rack[data-e=Off] .role { color: var(--off-ink); }
+.rack .en { font-size: 12px; }
+.gauge { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.gauge b { display: block; height: 100%; background: var(--mains); }
+.rack[data-e=Low] .gauge b { background: var(--ups); }
+.rack .mem { font: 11.5px var(--mono); font-variant-numeric: tabular-nums; line-height: 1.35; overflow-wrap: anywhere; }
+.rack .uns { color: var(--ups); font-weight: 500; }
+.rack[data-e=Off] .uns { color: var(--off-ink); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.kpi { display: flex; flex-direction: column; min-width: 0; }
+.kpi span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi b { font: 500 17px var(--mono); font-variant-numeric: tabular-nums; }
+.kpi b.bad { color: var(--fault); }
+
+/* tables */
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+td.num { font-family: var(--mono); }
+td.bad { color: var(--fault); font-weight: 600; }
+td.best { color: var(--mains); font-weight: 600; }
+td .hint { display: block; font: 11.5px var(--body); color: var(--muted); white-space: normal; max-width: 34ch; text-align: left; }
+
+/* TLC */
+.verdict { display: flex; gap: var(--s3); align-items: baseline; flex-wrap: wrap; }
+.verdict .pill { font-size: 13px; }
+.pill.warn { background: var(--tint-ups); color: var(--ups); }
+.tlc-text { max-width: 80ch; }
+.spec td, .spec th { text-align: center; font-family: var(--mono); font-size: 12.5px; }
+.spec th:first-child, .spec td:first-child { text-align: left; font-family: var(--body); }
+.spec td.chg { background: var(--tint-fault); color: var(--fault); font-weight: 600; }
+pre.tlclog { font: 11.5px/1.45 var(--mono); background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: var(--s3); overflow-x: auto; max-height: 260px; margin: 0; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+
+/* matrix */
+.matrix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s5); }
+.matrix table td { text-align: center; padding: 4px; }
+.matrix table th { text-align: center; }
+.matrix table td:first-child, .matrix table th:first-child { text-align: left; }
+.cell { width: 100%; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 4px; cursor: pointer; background: var(--tint-mains); display: flex; flex-direction: column; align-items: center; gap: 0; }
+.cell b { font: 600 15px var(--mono); }
+.cell small { font: 11px var(--mono); color: var(--muted); }
+.cell.unsafe { background: color-mix(in srgb, var(--fault) calc(var(--f) * 70% + 12%), var(--panel)); color: var(--ink); }
+.cell.unsafe.heavy { color: #fff; }
+.cell.unsafe.heavy small { color: rgba(255,255,255,.85); }
+.cell.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tlcrow td { font-size: 11px; color: var(--muted); }
+
+.takeaways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.takeaways li { border: 1px solid var(--rule); border-radius: 4px; padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: 2px; }
+.takeaways li span { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.takeaways li p { font-size: 13px; }
+.takeaways li.bad { border-color: var(--fault); }
+.keyline b.arrow { font: 600 13px var(--mono); margin-right: 5px; color: var(--ink); }
+tr.group th { text-align: left; font: 600 11px var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); padding-top: var(--s4); border-bottom: 1px solid var(--ink); }
+.questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+#q2 { grid-column: 1 / -1; }
+#q2 .inputs { grid-template-columns: repeat(3, minmax(0, 14rem)); }
+.q { border: 1px solid var(--rule); border-radius: 4px; padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.q h3 { font-size: 15px; margin: 0; }
+.q .ask { font-size: 12.5px; color: var(--muted); margin: 0; }
+.q p { font-size: 13px; margin: 0; }
+.q table { font-size: 12.5px; }
+.q .inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.q .inputs label { display: flex; flex-direction: column; gap: 2px; font: 600 11px var(--body); color: var(--muted); }
+.q .inputs input { width: 100%; }
+.ladder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ladder li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.ladder li i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--noq); }
+.ladder li.ok i { background: var(--mains); } .ladder li.part i { background: var(--ups); } .ladder li.no i { background: var(--fault); }
+td.dir { text-align: center; font: 600 14px var(--mono); color: var(--muted); }
+.findings { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--s2); max-width: 100ch; font-size: 13px; }
+a { color: var(--accent); }
+#sysTable td:nth-child(2) { white-space: normal; min-width: 22ch; max-width: 34ch; text-align: left; }
+footer { color: var(--muted); font-size: 12.5px; max-width: 90ch; display: flex; flex-direction: column; gap: var(--s2); }
+code { font-family: var(--mono); font-size: 0.92em; }
+
+@media (max-width: 1100px) {
+  .takeaways { grid-template-columns: 1fr 1fr; }
+  .questions { grid-template-columns: 1fr; }
+  #q2 .inputs { grid-template-columns: 1fr 1fr; }
+  .guide { grid-template-columns: 1fr 1fr; }
+  .bays { grid-template-columns: 1fr; }
+  .power-grid { grid-template-columns: 1fr; }
+  .conditions { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .takeaways { grid-template-columns: 1fr; }
+  .guide { grid-template-columns: 1fr; }
+  .matrix { grid-template-columns: 1fr; }
+  h1 { font-size: 24px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Blackout Bench</h1>
+      <p class="lede">A simulated three-rack site loses power over and over. Your SynodEnergy spec (as written, and with a leader added), Multi-Paxos and Raft each run on it with the same outage schedule, the same clients, and the same storage policy. Play the run and watch who forgets what when the batteries die.</p>
+    </div>
+    <span class="badge" id="modeBadge">loading</span>
+  </header>
+
+  <section class="controls" aria-label="Scenario and playback">
+    <div class="group">
+      <div class="field"><label for="selProfile">Site</label><select id="selProfile"></select></div>
+      <div class="field"><label for="selPolicy">Storage</label><select id="selPolicy"></select></div>
+      <div class="field"><label for="inSeed">Seed</label><input id="inSeed" type="number" min="0" max="999" value="1"></div>
+      <div class="field"><label for="selDur">Length</label>
+        <select id="selDur"><option value="900">15 min</option><option value="3600" selected>1 h</option><option value="7200">2 h</option></select></div>
+      <button class="btn" id="btnRun" type="button">Run simulation</button>
+    </div>
+    <div class="play">
+      <button class="btn ghost" id="btnPlay" type="button" aria-label="Play">Play</button>
+      <div class="field"><label for="selSpeed">Speed</label>
+        <select id="selSpeed"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="300">300×</option><option value="900">900×</option></select></div>
+      <div class="field"><label for="selWin">Window</label>
+        <select id="selWin"><option value="0">Whole run</option><option value="600">10 min</option><option value="120">2 min</option><option value="20">20 s</option></select></div>
+      <input type="range" id="scrub" min="0" max="3600" step="1" value="0" aria-label="Simulated time">
+      <span class="clock" id="clock">0:00</span>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="bay" aria-label="How to read this page">
+    <details class="howto" open>
+      <summary>How to read this page</summary>
+      <div class="guide">
+        <div><b>The power strip is shared</b><p>One power timeline drives all four protocols. Each row under "Site bus" is one server: <strong>green</strong> on mains, <strong>amber</strong> on its rack battery, <strong>dark</strong> once the battery is empty and the server is off. The thin line is battery charge.</p></div>
+        <div><b>Three servers per protocol</b><p>Each card is one server. <strong>RAM</strong> is what it holds in memory, <strong>disk</strong> what it has saved, <strong>unsynced</strong> what it would lose if power died now. Raft, Paxos and SynodEnergy + leader elect a leader. Plain SynodEnergy has none: clients propose straight to the voters, and rival clients can split a slot's votes.</p></div>
+        <div><b>The chart under each protocol</b><p>Colored area: commands completed per second. Black line: commands still waiting for an answer. <strong style="color:var(--fault)">Red bars</strong>: a slot where two different values were chosen, which breaks safety.</p></div>
+        <div><b>Shaded stretches: only 2 of 3 servers up</b><p>Blue hatching marks times when exactly two servers are on, the bare majority. Gray marks fewer than two, when nothing can complete. Jump to a stretch with the buttons under the power strip.</p></div>
+        <div><b>What to compare in the hatched stretches</b><p>About 15% of SynodEnergy slots get two rival commands. If the two live servers split their votes, only the third can break the tie, so SynodEnergy's <strong>black line climbs</strong> until it returns. Paxos and Raft keep going because the leader picks one command. This is the spec's Termination gap.</p></div>
+        <div><b>Counts that don't compare</b><p>SynodEnergy receives more commands, because the rival commands are its own extra clients. Compare latency, waiting commands and violations, not "Committed". At the bottom, TLC replays part of the SynodEnergy run against your spec and shows the first step, if any, that the spec doesn't allow.</p></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="conditions" aria-label="Conditions">
+    <div><h2>Site conditions</h2><div class="chips" id="siteChips"></div></div>
+    <div><h2 id="policyName">Storage policy</h2><p class="policy-text" id="policyText"></p></div>
+  </section>
+
+  <section class="bay" aria-label="Power">
+    <div class="bayhead">
+      <h2>Shared power feed (same for every protocol)</h2>
+      <div class="legend"><span><i style="background:var(--mains)"></i>High: on mains</span><span><i style="background:var(--ups)"></i>Low: on rack UPS</span><span><i style="background:var(--off)"></i>Off: battery empty</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>battery charge</span><span><i class="hatch"></i>only 2 of 3 up</span><span><i class="noq"></i>fewer than 2 up</span></div>
+    </div>
+    <div class="stretches" id="stretches"></div>
+    <div class="power-grid">
+      <div class="canvas-box"><canvas id="cvPower" height="150" aria-label="Power timeline: utility, generator, site bus, and per-node energy"></canvas></div>
+      <ul class="log" id="logPower" aria-label="Power events"></ul>
+    </div>
+  </section>
+
+  <section class="bays" id="bays" aria-label="Protocols"></section>
+
+  <section class="bay" aria-label="Run summary">
+    <div class="bayhead"><h2>End of run, side by side</h2><span class="muted" id="sumNote"></span></div>
+    <ul class="takeaways" id="takeaways"></ul>
+    <div class="legend keyline"><span><b class="arrow">↓</b>lower is better</span><span><b class="arrow">↑</b>higher is better</span><span><b class="arrow">·</b>context only, don't rank</span><span><i style="background:var(--mains)"></i>best of the four</span><span><i style="background:var(--fault)"></i>safety broken</span></div>
+    <div class="tablebox"><table id="sumTable"></table></div>
+  </section>
+
+  <section class="bay" aria-label="Three questions">
+    <div class="bayhead"><h2>Three questions a research or policy reader would ask</h2><span class="muted">From this run. Change the site and storage above to compare.</span></div>
+    <div class="questions">
+      <div class="q" id="q1"></div>
+      <div class="q" id="q3"></div>
+      <div class="q" id="q2"></div>
+    </div>
+  </section>
+
+  <section class="bay" aria-label="Live systems">
+    <div class="bayhead"><h2>Against systems in production today</h2><span class="muted" id="sysNote"></span></div>
+    <p class="tlc-text muted">Each row runs a production system's <strong>default durability setting</strong> through the same site, seed and power schedule as above. The storage selector doesn't apply here: each row uses its own default. These are models of documented defaults inside this simulator, mapped onto its Raft or Paxos implementation. They are not runs of the real software. Recovery after a corrupted record also follows this simulator's rule: Raft cuts its log at the first bad record. Real systems differ, and some refuse to start instead, which turns lost data into downtime.</p>
+    <div class="tablebox"><table id="sysTable"></table></div>
+    <h3 style="font-size:15px">What fault testing of the real software found</h3>
+    <ul class="findings">
+      <li><a href="https://jepsen.io/analyses/nats-2.12.1" target="_blank" rel="noopener">Jepsen, NATS 2.12.1</a>. JetStream's default fsync interval is two minutes. Coordinated power failures lost 131,418 of 930,005 acknowledged messages. File corruption on a minority of nodes lost acknowledged writes and split the cluster. <span class="muted">This matches the NATS row above.</span></li>
+      <li><a href="https://www.vldb.org/pvldb/vol17/p3017-ramos.pdf" target="_blank" rel="noopener">Ramos et al., “When Amnesia Strikes”, VLDB 2024</a>. Injecting lost and torn writes with LazyFS into PostgreSQL, etcd, ZooKeeper, Redis and others turned up eight new bugs causing data loss, corruption or unavailability. <span class="muted">Torn writes are what the edge-torn and edge-silent sites model.</span></li>
+      <li><a href="https://www.usenix.org/conference/fast18/presentation/alagappan" target="_blank" rel="noopener">Alagappan et al., FAST 2018</a>. After storage faults, unmodified ZooKeeper and LogCabin (a Raft implementation) could lose data or become unavailable, and corrupted data from one node could spread to the rest. <span class="muted">This is the mechanism behind Raft's results on the edge-torn site.</span></li>
+      <li><a href="https://www.usenix.org/conference/fast17/technical-sessions/presentation/ganesan" target="_blank" rel="noopener">Ganesan et al., FAST 2017</a>. In eight popular distributed storage systems, a single file-system fault on one node could cause data loss, corruption or unavailability. Having replicas didn't prevent it.</li>
+    </ul>
+  </section>
+
+  <section class="bay" aria-label="TLC check">
+    <div class="bayhead"><h2>Hook into the spec: TLC replays the SynodEnergy run</h2><button class="btn ghost" id="btnTlc" type="button">Check again with TLC</button></div>
+    <p class="muted tlc-text">About 150 slots of the Synod run are projected onto the spec's eight variables (vote, maxBal, energy, decided, decisionVal, regime, stable, trueVote). TLC then checks that every recorded step satisfies <code>SynodEnergySpec!Next</code> and that TypeOK, SafetyInv, AgreementInv and Validity hold in every recorded state.</p>
+    <div id="tlcOut"></div>
+  </section>
+
+  <section class="bay" aria-label="Experiment matrix">
+    <div class="bayhead"><h2>All conditions at once: unsafe runs out of 10 seeds</h2><span class="muted">Select a cell to load it. Each run is 1 h of simulated time.</span></div>
+    <div class="matrix" id="matrix"></div>
+  </section>
+
+  <footer>
+    <p>Failure rates are compressed far above any real site so that one hour sees many outages. Use the numbers to compare the protocols with each other, not to predict a real deployment. Energy is nominal (5 mJ per fsync, 0.2 mJ per message).</p>
+    <p>Source: <code>simulations/datacenter/</code>. Run it locally with <code>python3 viz/serve.py</code> to choose any seed or length and to run TLC on demand.</p>
+  </footer>
+</div>
+
+<script id="bundle" type="text/plain"></script>
+<script>
+"use strict";
+const PROTOS = [
+  { id: "synod", name: "SynodEnergy", sub: "Your spec. One Synod instance per command, no leader, energy-aware persistence." },
+  { id: "synod-leader", name: "SynodEnergy + leader", sub: "Same spec actions and persistence. A heartbeat-elected leader is the only proposer, so a slot never splits." },
+  { id: "paxos", name: "Multi-Paxos", sub: "Stable leader with ballots. One Phase 1 per leadership, Phase 2 per slot." },
+  { id: "raft",  name: "Raft", sub: "Elected leader and replicated log. On boot the log is cut at the first missing or bad record." },
+];
+const PROFILE_LABEL = { hyperscale: "Hyperscale (generator)", edge: "Edge (no generator)", "edge-torn": "Edge, torn writes caught", "edge-silent": "Edge, torn writes silent" };
+const POLICY_LABEL = { sync: "fsync every write", volatile: "Page cache only", plp: "Save on battery-out (spec)", "plp-lossy": "Save on battery-out, 90%" };
+const ROLE = { l: "Leader", c: "Candidate", f: "Follower", v: "Acceptor", x: "Rebooting" };
+const WINDOWS = [0, 600, 120, 20];
+
+const $ = (s) => document.querySelector(s);
+const S = { meta: null, data: null, tlc: null, mode: "live", bundle: null, t: 0, playing: false, dirty: true, idx: -1, tlcReq: 0, sysReq: 0 };
+let D = null;   // derived arrays for the loaded scenario
+
+// ---------- formatting ----------
+const fmtInt = (x) => x == null ? "–" : Math.round(x).toLocaleString("en-US");
+function fmtMs(x) {
+  if (x == null || !isFinite(x)) return "–";
+  if (x >= 1000) return (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " s";
+  return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + " ms";
+}
+function fmtT(t, frac) {
+  t = Math.max(0, t);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const ss = frac ? s.toFixed(1).padStart(4, "0") : String(Math.floor(s)).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function bsearch(arr, t, key = (e) => e[0]) {   // last index with key <= t
+  let lo = 0, hi = arr.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= t) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+
+// ---------- data loading ----------
+async function unpack(b64) {
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}
+
+function setStatus(text, err) { const el = $("#status"); el.textContent = text || ""; el.classList.toggle("err", !!err); }
+
+async function boot() {
+  buildBays();
+  const raw = ($("#bundle").textContent || "").trim();
+  try {
+    if (raw.length > 16) {
+      S.mode = "static";
+      setStatus("Unpacking recorded runs…");
+      S.bundle = await unpack(raw);
+      S.meta = S.bundle.meta;
+    } else {
+      const r = await fetch("api/meta");
+      if (!r.ok) throw new Error("api/meta returned " + r.status);
+      S.meta = await r.json();
+    }
+  } catch (e) {
+    setStatus("No simulator found. Start it with: python3 simulations/datacenter/viz/serve.py, then open http://127.0.0.1:8765", true);
+    $("#modeBadge").textContent = "offline";
+    return;
+  }
+  fillControls();
+  renderMatrix();
+  const p = S.mode === "static" ? S.bundle.default : { profile: "edge-torn", policy: "sync" };
+  $("#selProfile").value = p.profile; $("#selPolicy").value = p.policy;
+  await load();
+  requestAnimationFrame(frame);
+}
+
+function fillControls() {
+  const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+  $("#selProfile").innerHTML = Object.keys(S.meta.profiles).map((k) => opt(k, PROFILE_LABEL[k] || k)).join("");
+  $("#selPolicy").innerHTML = Object.keys(S.meta.policies).map((k) => opt(k, POLICY_LABEL[k] || k)).join("");
+  const live = S.mode === "live";
+  $("#modeBadge").textContent = live ? "live simulator" : "recorded runs · seed 1 · 1 h";
+  $("#inSeed").disabled = !live; $("#selDur").disabled = !live;
+  $("#btnRun").hidden = !live;
+  $("#btnTlc").hidden = !live || !S.meta.tlc_available;
+  $("#selProfile").addEventListener("change", load);
+  $("#selPolicy").addEventListener("change", load);
+  if (live) {
+    $("#btnRun").addEventListener("click", load);
+    $("#inSeed").addEventListener("change", load);
+    $("#selDur").addEventListener("change", load);
+    $("#btnTlc").addEventListener("click", () => runTlc(true));
+  }
+}
+
+async function load() {
+  const profile = $("#selProfile").value, policy = $("#selPolicy").value;
+  const seed = +$("#inSeed").value || 0, dur = +$("#selDur").value;
+  S.playing = false; syncPlayBtn();
+  renderMatrix();
+  if (S.mode === "static") {
+    const key = `${profile}|${policy}`;
+    setData(S.bundle.scenarios[key]);
+    setTlc(S.bundle.tlc[key] || null);
+    setStatus("");
+    return;
+  }
+  $("#btnRun").disabled = true;
+  setStatus(`Simulating ${PROFILE_LABEL[profile]} with “${POLICY_LABEL[policy]}”, seed ${seed}, for all four protocols…`);
+  try {
+    const r = await fetch(`api/run?profile=${profile}&policy=${policy}&seed=${seed}&duration=${dur}`);
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    setData(j);
+    setStatus(`Simulated ${fmtT(j.scenario.duration)} of site time for four protocols.`);
+    if (S.meta.tlc_available) runTlc(false);
+    else setTlc({ unavailable: true });
+  } catch (e) {
+    setStatus("Simulation failed: " + e.message, true);
+  } finally {
+    $("#btnRun").disabled = false;
+  }
+}
+
+async function runTlc() {
+  const sc = S.data.scenario, req = ++S.tlcReq;
+  setTlc({ loading: true });
+  $("#btnTlc").disabled = true;
+  try {
+    const r = await fetch(`api/tlc?profile=${sc.profile}&policy=${sc.policy}&seed=${sc.seed}&duration=${sc.duration}`);
+    const j = await r.json();
+    if (req !== S.tlcReq) return;
+    if (!r.ok) throw new Error(j.error || r.status);
+    setTlc(j);
+  } catch (e) {
+    if (req === S.tlcReq) setTlc({ error: e.message });
+  } finally {
+    $("#btnTlc").disabled = false;
+  }
+}
+
+// ---------- derived data ----------
+function setData(d) {
+  S.data = d;
+  const sc = d.scenario, P = d.power, n = P.battery[0].length;
+  const T = d.protocols.synod.series.commits.length;
+  const energy = Array.from({ length: n }, () => []);
+  for (const [t, i, e] of P.energy) energy[i].push([t, e]);
+  const prot = {};
+  let cmax = 1, pmax = 1;
+  for (const p of PROTOS) {
+    const s = d.protocols[p.id].series;
+    const cum = new Float64Array(T + 1), cv = new Float64Array(T + 1);
+    for (let k = 0; k < T; k++) { cum[k + 1] = cum[k] + s.commits[k]; cv[k + 1] = cv[k] + s.viol[k]; }
+    const sorted = s.commits.slice().sort((a, b) => a - b);
+    cmax = Math.max(cmax, sorted[Math.floor(0.995 * (T - 1))] / sc.tick);
+    pmax = Math.max(pmax, Math.max(...s.pending));
+    prot[p.id] = { cum, cv, evT: d.protocols[p.id].events.map((e) => e[0]) };
+  }
+  const upTl = [[0, n]], cur = Array(n).fill("High");
+  for (const [t, i, e] of P.energy) {
+    cur[i] = e; const u = cur.filter((x) => x !== "Off").length;
+    if (upTl[upTl.length - 1][0] === t) upTl[upTl.length - 1][1] = u;
+    else if (upTl[upTl.length - 1][1] !== u) upTl.push([t, u]);
+  }
+  const bare = Math.floor(n / 2) + 1, stretches = [];
+  upTl.forEach(([t, u], k) => { if (u === bare) stretches.push([t, k + 1 < upTl.length ? upTl[k + 1][0] : sc.duration]); });
+  D = { T, tick: sc.tick, dur: sc.duration, n, energy, prot, upTl, bare, stretches, cmax: niceCeil(cmax), pmax: niceCeil(pmax), powerEvT: P.events.map((e) => e[0]), logCount: {} };
+  $("#scrub").max = D.dur; $("#scrub").step = D.tick;
+  S.t = D.dur; S.idx = -1;
+  renderConditions();
+  renderSummary();
+  renderStretches();
+  loadSystems();
+  S.dirty = true;
+}
+function niceCeil(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= x) return m * p; return 10 * p; }
+
+// ---------- 2-of-3 stretches ----------
+function renderStretches() {
+  const el = $("#stretches"), list = D.stretches.filter(([a, b]) => b - a >= 15);
+  if (!list.length) { el.innerHTML = `<span class="muted">No stretch of 15 s or more with only 2 of 3 servers up in this run.</span>`; return; }
+  const dur = (x) => x >= 60 ? `${Math.floor(x / 60)}m ${String(Math.round(x % 60)).padStart(2, "0")}s` : `${Math.round(x)}s`;
+  el.innerHTML = `<span class="muted">Only 2 of 3 servers up:</span>` + list.map(([a, b], k) =>
+    `<button type="button" data-k="${k}" title="Show this stretch">${fmtT(a)}–${fmtT(b)} · ${dur(b - a)}</button>`).join("");
+  el.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {
+    const [a, b] = list[+btn.dataset.k], need = (b - a) + 20;
+    const w = [120, 600].find((x) => 0.8 * x >= need) || 0;
+    $("#selWin").value = String(w);
+    S.t = Math.min(D.dur, b + Math.min(15, 0.15 * (b - a)));
+    S.playing = false; syncPlayBtn(); S.dirty = true;
+    $("#bays").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+}
+function hatch(g, col) {
+  const c = document.createElement("canvas"); c.width = c.height = 6;
+  const x = c.getContext("2d"); x.strokeStyle = col; x.lineWidth = 1.2; x.globalAlpha = 0.55;
+  x.beginPath(); x.moveTo(0, 6); x.lineTo(6, 0); x.moveTo(-1, 1); x.lineTo(1, -1); x.moveTo(5, 7); x.lineTo(7, 5); x.stroke();
+  return g.createPattern(c, "repeat");
+}
+function shadeQuorum(g, X, a, b, y0, y1) {
+  const pat = hatch(g, css("--bare")), noq = css("--noq");
+  D.upTl.forEach(([t, u], k) => {
+    if (u > D.bare) return;
+    const t0 = Math.max(a, t), t1 = Math.min(b, k + 1 < D.upTl.length ? D.upTl[k + 1][0] : D.dur);
+    if (t1 <= t0) return;
+    g.fillStyle = u === D.bare ? pat : noq;
+    g.fillRect(X(t0), y0, Math.max(1, X(t1) - X(t0)), y1 - y0);
+  });
+}
+
+// ---------- static sections ----------
+function renderConditions() {
+  const sc = S.data.scenario, p = sc.params, ch = [];
+  const min = (s) => s >= 120 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
+  ch.push(`Utility fails every ~${min(p.utility_mtbf)}, median outage ${min(p.utility_mttr)}`);
+  ch.push(p.has_generator ? `Generator starts in ${p.gen_start_delay} s, fails to start ${Math.round(p.gen_fail_p * 100)}% of the time` : "!No generator");
+  ch.push(`Rack UPS ${p.ups_runtime} s ±${Math.round(p.ups_jitter * 100)}%, recharge ${min(p.ups_recharge)}`);
+  ch.push(`PDU trip every ~${min(p.pdu_mtbf)} per rack`);
+  ch.push(`Boot ${p.boot_time} s`);
+  ch.push(`fsync ${+(p.fsync_latency * 1000).toFixed(1)} ms`);
+  ch.push(`Network median ${+(p.net_median * 1000).toFixed(2)} ms`);
+  if (p.p_torn_low > 0) ch.push(`!${+(p.p_torn_low * 100).toFixed(1)}% of writes on battery tear, ${p.checksum ? "checksum catches it" : "no checksum"}`);
+  if (sc.policy === "plp-lossy") ch.push(`!Final save lands ${Math.round(p.p_plp_ok * 100)}% of the time`);
+  ch.push(`${p.cmd_rate} client commands/s, ${Math.round(p.contention * 100)}% of Synod slots contested`);
+  ch.push(`${p.n_nodes} nodes, one per rack`);
+  $("#siteChips").innerHTML = ch.map((c) => c[0] === "!" ? `<span class="chip hot">${esc(c.slice(1))}</span>` : `<span class="chip">${esc(c)}</span>`).join("");
+  $("#policyName").textContent = "Storage: " + (POLICY_LABEL[sc.policy] || sc.policy);
+  $("#policyText").textContent = sc.policy_text;
+}
+
+const pct1 = (v) => (100 * v).toFixed(1) + "%";
+const fmtS = (v) => v >= 60 ? (v / 60).toFixed(1) + " min" : v.toFixed(v >= 10 ? 0 : 2) + " s";
+const fmtMin = (v) => v >= 60 ? (v / 60).toFixed(1) + " h" : v.toFixed(v >= 10 ? 0 : 1) + " min";
+const SAFETY = new Set(["agreement_violations", "validity_violations", "acked_lost"]);
+const SUM_ROWS = [
+  ["#", "Safety and durability: what users lose"],
+  ["agreement_violations", "Slots where two values were chosen", fmtInt, "low", "Agreement violation: servers gave different answers for the same slot. Must be 0."],
+  ["validity_violations", "Slots that chose a value no client sent", fmtInt, "low", "Validity violation. Only silently corrupted disks can cause it. Must be 0."],
+  ["acked_lost", "Acknowledged writes overwritten", fmtInt, "low", "A client was told its command committed, then the system chose something else in its place. This is the loss a user notices. Must be 0."],
+  ["duplicate_commits", "Commands committed twice", fmtInt, "low", "A client retry was committed in a second slot. Harmless only if commands are idempotent or deduplicated. Plain SynodEnergy + leader doesn't deduplicate across leaders yet."],
+  ["writes_lost_at_power_off", "Records not on disk when power died", fmtInt, "low", "Unsaved or torn records on nodes that went dark. Shows how much each design leans on replication to cover a lost node."],
+  ["#", "Service: is it up when power allows?"],
+  ["availability", "Availability", pct1, "high", "Share of 5-second windows with at least one completed command. Full blackouts cap this for everyone."],
+  ["quorum_availability", "Availability while 2 of 3 had power", pct1, "high", "Same, counting only windows where a majority had power all along. Anything below 100% is the protocol's fault, not the power's."],
+  ["protocol_stall_min_per_day", "Downtime caused by the protocol", fmtMin, "low", "Per day of site time: minutes with a powered majority but no commits."],
+  ["power_outage_min_per_day", "Downtime caused by power", fmtMin, "none", "Per day of site time: minutes without commits because too few servers had power. The same for every protocol on a site."],
+  ["recovery_p50_s", "Recovery after power returns (median)", fmtS, "low", "From a majority being powered again to the first commit. Operators measure this."],
+  ["recovery_max_s", "Recovery after power returns (worst)", fmtS, "low", ""],
+  ["grid_ride_through", "Service kept during grid outages", pct1, "high", "Share of the time with the utility grid down that commands still completed. On a site without a generator this mostly measures the batteries."],
+  ["#", "Speed"],
+  ["lat_p50_ms", "Median commit latency", fmtMs, "low", "Typical time from a client sending a command to it completing."],
+  ["lat_p99_ms", "p99 commit latency", fmtMs, "low", "The slowest 1% of commands. Commands sent just before a full blackout wait minutes for power on every protocol."],
+  ["degraded_p99_ms", "p99 latency with only 2 of 3 servers up", fmtMs, "low", "Whether the system keeps working with one server down. Plain SynodEnergy stalls on contested slots until the third server returns: the Termination gap TLC found."],
+  ["issued", "Commands received", fmtInt, "none", "Plain SynodEnergy receives more: 15% of its slots carry an extra rival command."],
+  ["committed", "Commands committed", fmtInt, "none", "Compare with commands received, not across protocols."],
+  ["pending_at_end", "Commands still waiting at the end", fmtInt, "low", "Work left unfinished when the run stopped."],
+  ["#", "Cost and hardware"],
+  ["fsync_per_commit", "fsyncs per commit", (v) => v.toFixed(2), "low", "Forced disk writes per completed command. Fewer is cheaper and faster, but only safe if something else protects the data."],
+  ["disk_kib_per_commit", "Flash written per commit", (v) => v.toFixed(2) + " KiB", "low", "Nominal: 4 KiB page per fsync plus 256 B per record, summed over all servers. Drives wear out in proportion."],
+  ["msgs_per_commit", "Messages per commit", (v) => v.toFixed(1), "low", "Network messages per completed command."],
+  ["energy_mj_per_commit", "Energy per commit (nominal)", (v) => v.toFixed(2) + " mJ", "low", "5 mJ per fsync plus 0.2 mJ per message. Use it for comparison only."],
+  ["final_save_max_records", "Largest battery-out save", fmtInt, "none", "Records the biggest save had to write as power died. Only the spec's storage policies make this save."],
+  ["final_save_holdup_ms", "Hold-up time that save needs", fmtMs, "low", "One fsync plus the records at a nominal 200 MB/s. Compare with the rack battery's runtime: what the safety case actually needs."],
+];
+const DIR = { low: "↓", high: "↑", none: "·" };
+function renderSummary() {
+  const pr = S.data.protocols;
+  let h = `<thead><tr><th>Metric</th><th title="Which direction is better">Better</th>${PROTOS.map((p) => `<th style="color:var(--${p.id})">${p.name}</th>`).join("")}</tr></thead><tbody>`;
+  for (const [k, label, f, better, hint] of SUM_ROWS) {
+    if (k === "#") { h += `<tr class="group"><th colspan="${PROTOS.length + 2}">${label}</th></tr>`; continue; }
+    const vals = PROTOS.map((p) => pr[p.id].metrics[k]);
+    const nums = vals.filter((v) => v != null);
+    const best = nums.length ? (better === "high" ? Math.max(...nums) : Math.min(...nums)) : null;
+    const isSafety = SAFETY.has(k);
+    h += `<tr><td>${label}${hint ? `<span class="hint">${hint}</span>` : ""}</td><td class="dir">${DIR[better]}</td>` + vals.map((v) => {
+      let cls = "num";
+      if (isSafety) cls += v > 0 ? " bad" : " best";
+      else if (better !== "none" && v != null && v === best && nums.length > 1 && new Set(nums).size > 1) cls += " best";
+      return `<td class="${cls}">${v == null ? "–" : f(v)}</td>`;
+    }).join("") + "</tr>";
+  }
+  const m = pr.synod.metrics;
+  $("#sumNote").textContent = `Power in this run: ${m.dc_utility_outages} utility outages, ${m.dc_pdu_trips} PDU trips, ${m.dc_node_offs} node battery-outs, ${m.dc_full_blackouts} full blackouts`;
+  $("#sumTable").innerHTML = h + "</tbody>";
+  renderTakeaways();
+  renderQuestions();
+}
+function renderTakeaways() {
+  const pr = S.data.protocols, M = (id, k) => pr[id].metrics[k];
+  const names = (ids) => ids.map((id) => PROTOS.find((p) => p.id === id).name);
+  const join = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+  const ids = PROTOS.map((p) => p.id), items = [];
+  const unsafe = ids.filter((id) => M(id, "agreement_violations") + M(id, "validity_violations") > 0);
+  const safe = ids.filter((id) => !unsafe.includes(id));
+  items.push(["Safety", unsafe.length
+    ? `${unsafe.map((id) => `${names([id])[0]} broke safety in ${fmtInt(M(id, "agreement_violations") + M(id, "validity_violations"))} slots`).join("; ")}.${safe.length ? ` ${join(names(safe))} stayed safe.` : ""}`
+    : "All four stayed safe in this run.", unsafe.length > 0]);
+  const by = (k) => ids.filter((id) => M(id, k) != null).sort((a, b) => M(a, k) - M(b, k));
+  const fast = by("lat_p50_ms");
+  if (fast.length) items.push(["Speed when healthy", `${names([fast[0]])[0]} is fastest at ${fmtMs(M(fast[0], "lat_p50_ms"))} median, against ${fast.slice(1).map((id) => fmtMs(M(id, "lat_p50_ms"))).join(" and ")}.`]);
+  const deg = by("degraded_p99_ms");
+  if (deg.length) {
+    const worst = deg[deg.length - 1];
+    items.push(["With one server down", `${join(names(deg.slice(0, -1)))} keep${deg.length > 2 ? "" : "s"} working (p99 ${fmtMs(M(deg[0], "degraded_p99_ms"))}). ${names([worst])[0]}'s slowest commands take ${fmtMs(M(worst, "degraded_p99_ms"))}.`, M(worst, "degraded_p99_ms") > 1000]);
+  } else items.push(["With one server down", "No time in this run with exactly 2 of 3 servers up."]);
+  const cheap = by("energy_mj_per_commit");
+  items.push(["Cost per command", `${names([cheap[0]])[0]} uses the least: ${M(cheap[0], "fsync_per_commit").toFixed(2)} fsyncs and ${M(cheap[0], "energy_mj_per_commit").toFixed(1)} mJ per command.`]);
+  $("#takeaways").innerHTML = items.map(([t, p, bad]) => `<li${bad ? ' class="bad"' : ""}><span>${t}</span><p>${esc(p)}</p></li>`).join("");
+}
+
+// ---------- three questions ----------
+const Q2 = { rate: 100000, grid: 400, tbw: 1000 };
+function renderQuestions() { renderQ1(); renderQ2(); renderQ3(); }
+function renderQ1() {
+  const pr = S.data.protocols, sc = S.data.scenario, M = (id, k) => pr[id].metrics[k];
+  const power = M("synod", "power_outage_min_per_day"), ride = M("synod", "grid_ride_through");
+  let rows = PROTOS.map((p) => {
+    const lost = M(p.id, "acked_lost"), stall = M(p.id, "protocol_stall_min_per_day");
+    return `<tr><td style="color:var(--${p.id});font-weight:600">${p.name}</td><td class="num${stall > 0.5 ? " bad" : ""}">${fmtMin(stall)}</td><td class="num${lost ? " bad" : " best"}">${fmtInt(lost)}</td><td class="num">${M(p.id, "recovery_p50_s") == null ? "–" : fmtS(M(p.id, "recovery_p50_s"))}</td></tr>`;
+  }).join("");
+  const worst = PROTOS.map((p) => p.id).sort((a, b) => M(b, "protocol_stall_min_per_day") - M(a, "protocol_stall_min_per_day"))[0];
+  const ws = M(worst, "protocol_stall_min_per_day");
+  $("#q1").innerHTML = `<h3>1. Who gets reliable service, and who doesn't?</h3>
+    <p class="ask">How much downtime and data loss would users at this site see, and how much is the protocol's fault rather than the power's?</p>
+    <p>On <b>${esc(PROFILE_LABEL[sc.profile] || sc.profile)}</b>, power alone takes <b>${fmtMin(power)}</b> per day. That's the same for every protocol.${ws > 0.5 ? ` ${esc(PROTOS.find((p) => p.id === worst).name)} adds <b>${fmtMin(ws)}</b> per day of its own downtime with a majority powered.` : " No protocol adds noticeable downtime of its own."}${ride != null ? ` With the grid down, commands kept completing ${pct1(ride)} of the time. The batteries and generator decide that, not the protocol.` : ""}</p>
+    <div class="tablebox"><table><thead><tr><th></th><th>Own downtime/day ↓</th><th>Acked writes lost ↓</th><th>Recovery ↓</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted" style="font-size:12px">Failure rates are compressed. Compare protocols and sites, and don't read these as real per-day figures. Try the edge site to see a weak grid.</p>`;
+}
+function renderQ2() {
+  if (!S.data) return;
+  const pr = S.data.protocols, Y = 31557600;
+  const calc = (m) => {
+    const mwh = m.energy_mj_per_commit * Q2.rate * Y / 3.6e12, tb = m.disk_kib_per_commit * 1024 * Q2.rate * Y / 1e12;
+    return { mwh, t: mwh * Q2.grid / 1000, tb, drives: tb / Q2.tbw };
+  };
+  const list = PROTOS.map((p) => ({ name: p.name, color: `var(--${p.id})`, m: pr[p.id].metrics }));
+  const base = S.sysData && S.sysData.systems.find((x) => x.id === "etcd");
+  if (base) list.push({ name: "etcd defaults (fsync each write)", color: "var(--muted)", m: base.metrics });
+  const f0 = (v) => v >= 100 ? fmtInt(v) : v.toFixed(1);
+  const rows = list.map((r) => { const c = calc(r.m); return `<tr><td style="color:${r.color};font-weight:600">${esc(r.name)}</td><td class="num">${f0(c.mwh)}</td><td class="num">${f0(c.t)}</td><td class="num">${f0(c.tb)}</td><td class="num">${f0(c.drives)}</td></tr>`; }).join("");
+  const hold = Math.max(...PROTOS.map((p) => pr[p.id].metrics.final_save_holdup_ms || 0));
+  const ups = pr.synod.metrics.ups_runtime_s;
+  $("#q2").innerHTML = `<h3>2. What changes at fleet scale?</h3>
+    <p class="ask">If a fleet ran each design at this site's failure rates, what would it cost per year in energy, carbon and worn-out flash?</p>
+    <div class="inputs">
+      <label>Fleet commits per second<input type="number" id="q2rate" min="1" step="1000" value="${Q2.rate}"></label>
+      <label>Grid carbon, g CO₂ per kWh<input type="number" id="q2grid" min="0" step="10" value="${Q2.grid}"></label>
+      <label>Flash endurance per drive, TB written<input type="number" id="q2tbw" min="1" step="100" value="${Q2.tbw}"></label>
+    </div>
+    <div class="tablebox"><table><thead><tr><th>Per year</th><th>MWh ↓</th><th>t CO₂ ↓</th><th>TB flash ↓</th><th>Drives worn ↓</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p>${hold ? `<b>Battery:</b> with the spec's storage, the largest save as power died needed about <b>${fmtMs(hold)}</b> of hold-up, against <b>${fmtS(ups)}</b> of rack battery. If the power-state signal arrives in time (not modelled), safety needs milliseconds of energy, not minutes. The rest of the battery could ride through outages or serve the grid.` : "Choose a “Save on battery-out” storage policy above to see how much battery the safety case needs."}</p>
+    <p class="muted" style="font-size:12px">Energy is nominal (5 mJ per fsync, 0.2 mJ per message) and leaves out servers' baseline power. It ranks the designs; it doesn't predict a bill.</p>`;
+  for (const [id, key] of [["q2rate", "rate"], ["q2grid", "grid"], ["q2tbw", "tbw"]])
+    $("#" + id).addEventListener("change", (e) => { const v = +e.target.value; if (v > 0 || (key === "grid" && v === 0)) { Q2[key] = v; renderQ2(); } });
+}
+function renderQ3() {
+  const sc = S.data.scenario, batch = {};
+  for (const t of S.meta.batch_tlc || []) batch[(t.protocol || "synod") + "|" + t.profile + "|" + t.policy] = t.verdict;
+  const verdict = (id) => {
+    if (id === "synod" && S.tlc && S.tlc.verdict) return S.tlc.verdict;
+    return sc.seed === 1 ? batch[id + "|" + sc.profile + "|" + sc.policy] : null;
+  };
+  const step = (id, name) => {
+    const v = verdict(id);
+    if (!v) return `<li class="part"><i></i><span><b>${name}: this run vs the spec.</b> No TLC replay recorded for this seed. Run it with <code>run.py --trace</code>.</span></li>`;
+    return v === "conforms"
+      ? `<li class="ok"><i></i><span><b>${name}: this run vs the spec.</b> TLC replayed sampled slots of this run, and every step is an action of SynodEnergySpec.</span></li>`
+      : `<li class="no"><i></i><span><b>${name}: this run vs the spec.</b> The run leaves the spec (${esc(v)}). This storage policy isn't the one the spec describes.</span></li>`;
+  };
+  $("#q3").innerHTML = `<h3>3. Can people trust it?</h3>
+    <p class="ask">What kind of evidence backs each claim, and what's still missing?</p>
+    <ul class="ladder">
+      <li class="part"><i></i><span><b>Design model checked.</b> TLC on SynodEnergySpec (3 nodes, 2 values): Agreement holds; Termination fails without a leader. These are small bounds, not a proof.</span></li>
+      ${step("synod", "SynodEnergy")}
+      ${step("synod-leader", "SynodEnergy + leader")}
+      <li class="no"><i></i><span><b>Machine-checked proof.</b> Not yet. A TLAPS proof of Agreement and a refinement to Lamport's Consensus spec are next.</span></li>
+      <li class="no"><i></i><span><b>Real implementation on real power hardware.</b> Not yet. This is a simulator with nominal timings.</span></li>
+    </ul>
+    <p class="muted" style="font-size:12px">Paxos and Raft are proved correct in the literature, but those proofs assume storage that never forgets. The unsafe cells in this bench are runs where that assumption fails.</p>`;
+}
+
+// ---------- live systems ----------
+function renderSystems(r) {
+  const el = $("#sysTable");
+  S.sysData = r && r.systems ? r : null;
+  renderQ2();
+  if (!r) { el.innerHTML = `<tbody><tr><td class="muted">No results for this site.</td></tr></tbody>`; return; }
+  if (r.loading) { el.innerHTML = `<tbody><tr><td class="muted">Simulating ${r.n || 8} system defaults on this site…</td></tr></tbody>`; return; }
+  if (r.error) { el.innerHTML = `<tbody><tr><td class="status err">${esc(r.error)}</td></tr></tbody>`; return; }
+  $("#sysNote").textContent = `${PROFILE_LABEL[r.profile] || r.profile}, seed ${r.seed}`;
+  const protoName = { raft: "Raft", paxos: "Multi-Paxos", synod: "SynodEnergy", "synod-leader": "SynodEnergy + leader" };
+  let h = `<thead><tr><th>System</th><th>Default persistence</th><th>Modelled as</th><th>Unsafe slots ↓</th><th>Availability ↑</th><th>Median latency ↓</th><th>Acked writes lost ↓</th><th>Own downtime/day ↓</th><th>p99, 2 of 3 up ↓</th><th>fsyncs/commit ↓</th></tr></thead><tbody>`;
+  for (const s of r.systems) {
+    const m = s.metrics, bad = m.agreement_violations + m.validity_violations;
+    const pol = s.policy === "sync" ? "fsync each write" : s.policy === "volatile" ? `fsync every ${s.sync_period_s >= 60 ? s.sync_period_s / 60 + " min" : s.sync_period_s + " s"}` : "energy-aware save";
+    h += `<tr><td><b>${esc(s.name)}</b>${s.src ? `<span class="hint"><a href="${esc(s.src)}" target="_blank" rel="noopener">${esc(s.src_label)}</a></span>` : `<span class="hint">${esc(s.src_label)}</span>`}</td>
+      <td>${esc(s.persists)}${s.model_note ? `<span class="hint">${esc(s.model_note)}</span>` : ""}</td>
+      <td>${protoName[s.proto]} · ${pol}</td>
+      <td class="num ${bad ? "bad" : "best"}">${fmtInt(bad)}${m.first_violation_t != null ? `<span class="hint">first at ${fmtT(m.first_violation_t)}</span>` : ""}</td>
+      <td class="num">${(100 * m.availability).toFixed(1)}%</td>
+      <td class="num">${fmtMs(m.lat_p50_ms)}</td>
+      <td class="num ${m.acked_lost ? "bad" : "best"}">${fmtInt(m.acked_lost)}</td>
+      <td class="num${m.protocol_stall_min_per_day > 0.5 ? " bad" : ""}">${m.protocol_stall_min_per_day == null ? "–" : fmtMin(m.protocol_stall_min_per_day)}</td>
+      <td class="num${m.degraded_p99_ms > 1000 ? " bad" : ""}">${fmtMs(m.degraded_p99_ms)}</td>
+      <td class="num">${m.fsync_per_commit.toFixed(2)}</td></tr>`;
+  }
+  el.innerHTML = h + "</tbody>";
+}
+async function loadSystems() {
+  const sc = S.data.scenario;
+  if (S.mode === "static") { renderSystems(S.bundle.systems && S.bundle.systems[sc.profile]); return; }
+  const req = ++S.sysReq;
+  renderSystems({ loading: true });
+  try {
+    const r = await fetch(`api/systems?profile=${sc.profile}&seed=${sc.seed}&duration=${sc.duration}`);
+    const j = await r.json();
+    if (req !== S.sysReq) return;
+    if (!r.ok) throw new Error(j.error || r.status);
+    renderSystems(j);
+  } catch (e) { if (req === S.sysReq) renderSystems({ error: "Couldn't simulate the live-system presets: " + e.message }); }
+}
+
+// ---------- TLC ----------
+function explainStep(r) {
+  const a = r.before, b = r.after;
+  for (const n of Object.keys(a.vote)) {
+    if (a.energy[n] === "Low" && b.energy[n] === "Off" && a.vote[n] !== "NULL" && b.stable[n] !== a.vote[n])
+      return `${n} ran out of battery holding vote ${a.vote[n]}, but its final save did not land: stable storage still says ${b.stable[n]}. In the spec, the Low→Off step always saves the vote, so this run is outside the spec. The spec needs a lossy battery-out action to cover it.`;
+    if (a.vote[n] === "NULL" && b.vote[n] !== "NULL" && a.stable[n] !== b.stable[n])
+      return `${n} voted ${b.vote[n]} and wrote it to stable storage in the same step (fsync on every write). The spec's Vote action leaves stable unchanged, so a write-through design is outside the spec, even though it is the safer one here.`;
+    if (a.stable[n] !== b.stable[n] && a.energy[n] === "High" && b.energy[n] === "High")
+      return `${n}'s stable storage changed while it was on mains power (background writeback). In the spec, stable changes only in Flush at Low and in the save at Low→Off.`;
+  }
+  return `The step changes ${r.divergence || "the state"}, which matches no action of SynodEnergySpec!Next.`;
+}
+function setTlc(r) {
+  S.tlc = r;
+  if (S.data && S.meta) renderQ3();
+  const out = $("#tlcOut");
+  if (!r) { out.innerHTML = `<p class="muted">No TLC result recorded for this scenario.</p>`; S.dirty = true; return; }
+  if (r.loading) { out.innerHTML = `<div class="verdict"><span class="pill warn">TLC running</span><span class="muted">Generating TraceSynodEnergy.tla and model checking…</span></div>`; return; }
+  if (r.unavailable) { out.innerHTML = `<p class="muted">TLC isn't available here. It needs Java and TLAplusToolbox.app/Contents/Eclipse/tla2tools.jar.</p>`; return; }
+  if (r.error) { out.innerHTML = `<p class="status err">TLC check failed: ${esc(r.error)}</p>`; return; }
+  const scope = `${fmtInt(r.steps)} steps over ${fmtInt(r.traces)} sampled slots, ${fmtInt(r.distinct_states)} distinct states`;
+  let h = "";
+  if (r.verdict === "conforms") {
+    h += `<div class="verdict"><span class="pill ok">Conforms</span><span class="mono">${scope}</span></div>
+      <p class="tlc-text">Every recorded step is an action of <code>SynodEnergySpec!Next</code>, and all four invariants hold in every recorded state. This is evidence on the sampled slots only, not a proof that the simulator implements the spec.</p>`;
+  } else {
+    const nonconf = r.verdict === "non-conforming step";
+    h += `<div class="verdict"><span class="pill bad">${nonconf ? "Leaves the spec" : esc(r.verdict)}</span><span class="mono">${scope}</span>`
+      + (r.time != null ? `<button class="btn ghost" type="button" id="btnSeekTlc">Go to t = ${fmtT(r.time, true)}</button>` : "") + `</div>`;
+    if (nonconf && r.before) h += `<p class="tlc-text">At t = ${fmtT(r.time, true)}, slot ${r.slot} took a step that TLC can't match to any action of the spec. ${esc(explainStep(r))}</p>`;
+    else if (r.before) h += `<p class="tlc-text">At t = ${fmtT(r.time, true)}, slot ${r.slot} reached a state that breaks ${esc(r.verdict.split(" ")[1] || "an invariant")}.</p>`;
+    if (r.before) h += specTable(r);
+  }
+  if (r.log_tail) h += `<details><summary>TLC output</summary><pre class="tlclog">${esc(r.log_tail)}</pre></details>`;
+  out.innerHTML = h;
+  const b = $("#btnSeekTlc");
+  if (b) b.addEventListener("click", () => { S.t = r.time; S.playing = false; syncPlayBtn(); $("#selWin").value = "20"; S.dirty = true; $("#bays").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  S.dirty = true;
+}
+function specTable(r) {
+  const nodes = Object.keys(r.before.vote);
+  let h = `<div class="tablebox"><table class="spec"><thead><tr><th>Spec variable</th>${nodes.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>`;
+  for (const f of r.fields) {
+    const a = r.before[f], b = r.after[f];
+    if (typeof a === "object") {
+      h += `<tr><td>${f}</td>${nodes.map((n) => a[n] === b[n] ? `<td>${a[n]}</td>` : `<td class="chg">${a[n]} → ${b[n]}</td>`).join("")}</tr>`;
+    } else {
+      const c = a === b ? `<td colspan="${nodes.length}">${a}</td>` : `<td class="chg" colspan="${nodes.length}">${a} → ${b}</td>`;
+      h += `<tr><td>${f}</td>${c}</tr>`;
+    }
+  }
+  return h + "</tbody></table></div>";
+}
+
+// ---------- matrix ----------
+function renderMatrix() {
+  const rows = S.meta.summary || [], el = $("#matrix");
+  if (!rows.length) { el.innerHTML = `<p class="muted">No batch results yet. Run <code>python3 run.py --trace</code> to produce results/summary.csv.</p>`; return; }
+  const pols = Object.keys(S.meta.policies), cur = [$("#selProfile").value, $("#selPolicy").value];
+  const tl = {}; for (const t of S.meta.batch_tlc || []) tl[(t.protocol || "synod") + "|" + t.profile + "|" + t.policy] = t.verdict;
+  el.innerHTML = Object.keys(S.meta.profiles).map((prof) => {
+    let h = `<div><h3 style="font-size:16px;margin-bottom:6px">${esc(PROFILE_LABEL[prof] || prof)}</h3><div class="tablebox"><table><thead><tr><th></th>${pols.map((p) => `<th>${esc(POLICY_LABEL[p])}</th>`).join("")}</tr></thead><tbody>`;
+    for (const pr of PROTOS) {
+      h += `<tr><td style="color:var(--${pr.id});font-weight:600">${pr.name}</td>`;
+      for (const pol of pols) {
+        const r = rows.find((x) => x.profile === prof && x.protocol === pr.id && x.policy === pol);
+        if (!r) { h += "<td>–</td>"; continue; }
+        const f = r.runs_unsafe / r.runs, sel = cur[0] === prof && cur[1] === pol;
+        h += `<td><button type="button" class="cell${f > 0 ? " unsafe" : ""}${f >= 0.5 ? " heavy" : ""}${sel ? " sel" : ""}" style="--f:${f}" data-prof="${prof}" data-pol="${pol}" title="${esc(pr.name)}: ${r.runs_unsafe} of ${r.runs} runs unsafe; median latency ${fmtMs(r.lat_p50_ms)}"><b>${r.runs_unsafe}/${r.runs}</b><small>p50 ${fmtMs(r.lat_p50_ms)}</small></button></td>`;
+      }
+      h += "</tr>";
+    }
+    for (const [id, lbl] of [["synod", "Synod run vs spec"], ["synod-leader", "Synod + leader vs spec"]])
+      h += `<tr class="tlcrow"><td>${lbl}</td>${pols.map((pol) => { const v = tl[id + "|" + prof + "|" + pol]; return `<td>${v ? (v === "conforms" ? "conforms" : "leaves spec") : "–"}</td>`; }).join("")}</tr>`;
+    return h + "</tbody></table></div></div>";
+  }).join("");
+  el.querySelectorAll(".cell").forEach((b) => b.addEventListener("click", () => {
+    $("#selProfile").value = b.dataset.prof; $("#selPolicy").value = b.dataset.pol; load();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }));
+}
+
+// ---------- protocol bays ----------
+function buildBays() {
+  $("#bays").innerHTML = PROTOS.map((p) => `
+    <article class="bay proto" id="bay-${p.id}" style="--pc:var(--${p.id})">
+      <div class="bayhead"><h3>${p.name}</h3><span class="pill ok" data-k="safe">No violations so far</span></div>
+      <p class="sub">${p.sub}</p>
+      <div class="racks">${[0, 1, 2].map((i) => `
+        <div class="rack" data-n="${i}" data-e="High">
+          <div class="row1"><span class="nm">n${i + 1}</span><span class="role" data-r="f">–</span></div>
+          <div class="en">Mains</div>
+          <div class="gauge"><b style="width:100%"></b></div>
+          <div class="mem"></div>
+        </div>`).join("")}</div>
+      <div class="kpis">
+        <div class="kpi"><span>Committed</span><b data-k="committed">0</b></div>
+        <div class="kpi"><span>Pending</span><b data-k="pending">0</b></div>
+        <div class="kpi"><span>p50, last 10 s</span><b data-k="p50">–</b></div>
+        <div class="kpi"><span>Bad slots</span><b data-k="viol">0</b></div>
+      </div>
+      <div class="canvas-box"><canvas data-cv="${p.id}" height="130" aria-label="${p.name} throughput, pending commands and violations over time"></canvas></div>
+      <div class="legend"><span><i style="background:var(--${p.id})"></i>commits/s</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>pending</span><span><i style="background:var(--fault)"></i>slot violated</span><span><i class="hatch"></i>2 of 3 up</span>${p.id === "synod" ? `<span><i style="background:var(--accent);transform:rotate(45deg)"></i>TLC: leaves spec</span>` : ""}</div>
+      <ul class="log" data-k="log" aria-label="${p.name} events"></ul>
+    </article>`).join("");
+}
+
+function energyAt(i, t) { const tl = D.energy[i]; const k = bsearch(tl, t); return k < 0 ? "High" : tl[k][1]; }
+
+function updateDom() {
+  const t = S.t, idx = Math.max(0, Math.min(D.T - 1, Math.floor(t / D.tick) - 1));
+  const before = t < D.tick;
+  $("#clock").textContent = fmtT(t);
+  $("#scrub").value = t;
+  const bat = S.data.power.battery[idx];
+  for (const p of PROTOS) {
+    const bay = $("#bay-" + p.id), pr = S.data.protocols[p.id], s = pr.series, dp = D.prot[p.id];
+    bay.querySelectorAll(".rack").forEach((el, i) => {
+      const e = energyAt(i, t), role = before ? "f" : s.roles[idx][i];
+      el.dataset.e = e;
+      const r = el.querySelector(".role");
+      r.dataset.r = e === "Off" ? "x" : role;
+      r.textContent = e === "Off" ? "Dark" : (role === "f" && p.id === "synod" ? "Acceptor" : ROLE[role] || role);
+      el.querySelector(".en").textContent = e === "High" ? "High · mains" : e === "Low" ? `Low · UPS ${bat[i]}%` : "Off · no power";
+      el.querySelector(".gauge b").style.width = (e === "Off" ? 0 : bat[i]) + "%";
+      const mem = before ? 0 : s.mem[idx][i], disk = before ? 0 : s.disk[idx][i], dirty = before ? 0 : s.dirty[idx][i];
+      el.querySelector(".mem").innerHTML = e === "Off"
+        ? `RAM empty<br>disk ${fmtInt(disk)}`
+        : `RAM ${fmtInt(mem)}<br>disk ${fmtInt(disk)}${dirty ? `<br><span class="uns">${fmtInt(dirty)} unsynced</span>` : ""}`;
+    });
+    const k1 = before ? 0 : idx + 1;
+    bay.querySelector('[data-k="committed"]').textContent = fmtInt(dp.cum[k1]);
+    bay.querySelector('[data-k="pending"]').textContent = before ? "0" : fmtInt(s.pending[idx]);
+    const w = Math.ceil(10 / D.tick), ps = [];
+    for (let k = Math.max(0, k1 - w); k < k1; k++) if (s.p50[k] != null) ps.push(s.p50[k]);
+    ps.sort((a, b) => a - b);
+    bay.querySelector('[data-k="p50"]').textContent = ps.length ? fmtMs(ps[ps.length >> 1]) : "–";
+    const v = dp.cv[k1], vb = bay.querySelector('[data-k="viol"]'), pill = bay.querySelector('[data-k="safe"]');
+    vb.textContent = fmtInt(v); vb.classList.toggle("bad", v > 0);
+    pill.className = "pill " + (v > 0 ? "bad" : "ok");
+    pill.textContent = v > 0 ? `${fmtInt(v)} slot${v === 1 ? "" : "s"} unsafe` : "No violations so far";
+    renderLog(bay.querySelector('[data-k="log"]'), pr.events, dp.evT, t, p.id);
+  }
+  renderLog($("#logPower"), S.data.power.events, D.powerEvT, t, "power");
+}
+
+function renderLog(ul, events, times, t, key) {
+  const k = bsearch(times, t, (x) => x) + 1;
+  if (D.logCount[key] === k && ul.childElementCount) return;
+  D.logCount[key] = k;
+  if (!k) { ul.innerHTML = `<li class="empty">Nothing yet at this time.</li>`; return; }
+  const out = [];
+  for (let j = k - 1; j >= Math.max(0, k - 60); j--) {
+    const [et, sev, text] = events[j];
+    out.push(`<li data-sev="${sev}"><span class="t">${fmtT(et, true)}</span><span class="d"></span><span>${esc(text)}</span></li>`);
+  }
+  ul.innerHTML = out.join("");
+}
+
+// ---------- canvases ----------
+function view() {
+  const w = +$("#selWin").value;
+  if (!w || w >= D.dur) return [0, D.dur];
+  let a = Math.max(0, Math.min(D.dur - w, S.t - w * 0.8));
+  return [a, a + w];
+}
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = +cv.getAttribute("height");
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  return [g, W, H];
+}
+const PADL = 62, PADR = 34;
+function timeAxis(g, W, y, a, b, col) {
+  const span = b - a, steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+  const want = span / Math.max(2, (W - PADL - PADR) / 90);
+  const st = steps.find((s) => s >= want) || 3600;
+  g.fillStyle = col; g.font = `11px ${css("--mono")}`; g.textAlign = "center"; g.textBaseline = "top";
+  for (let t = Math.ceil(a / st) * st; t <= b + 1e-9; t += st) {
+    const x = PADL + (t - a) / span * (W - PADL - PADR);
+    g.fillRect(x, y, 1, 3);
+    g.fillText(fmtT(t), Math.min(W - 18, Math.max(PADL + 12, x)), y + 4);
+  }
+}
+function drawPower() {
+  const cv = $("#cvPower"), P = S.data.power, hasGen = S.data.scenario.params.has_generator;
+  const rows = [["Utility", 10], ...(hasGen ? [["Generator", 10]] : []), ["Site bus", 10], ["Servers up", 10], ...[0, 1, 2].map((i) => [`n${i + 1}`, 22])];
+  const H = 8 + rows.reduce((s, r) => s + r[1] + 6, 0) + 18;
+  cv.setAttribute("height", H);
+  const [g, W] = prep(cv);
+  const [a, b] = view(), X = (t) => PADL + (t - a) / (b - a) * (W - PADL - PADR);
+  const C = { ink: css("--ink"), muted: css("--muted"), rule: css("--rule"), mains: css("--mains"), ups: css("--ups"), off: css("--off"), fault: css("--fault"), accent: css("--accent"), panel: css("--panel") };
+  const seg = (tl, end, y, h, color) => {
+    for (let k = 0; k < tl.length; k++) {
+      const t0 = Math.max(a, tl[k][0]), t1 = Math.min(b, k + 1 < tl.length ? tl[k + 1][0] : end);
+      if (t1 <= t0) continue;
+      const c = color(tl[k]); if (!c) continue;
+      g.fillStyle = c; g.fillRect(X(t0), y, Math.max(1, X(t1) - X(t0)), h);
+    }
+  };
+  let y = 8;
+  g.font = `600 11px ${css("--body")}`; g.textBaseline = "middle"; g.textAlign = "left";
+  for (const [label, h] of rows) {
+    g.fillStyle = C.muted; g.fillText(label, 0, y + h / 2);
+    g.fillStyle = C.rule; g.fillRect(PADL, y, W - PADL - PADR, h);
+    if (label === "Utility") seg(P.site, D.dur, y, h, (e) => e[1] ? C.mains : C.fault);
+    else if (label === "Generator") seg(P.site, D.dur, y, h, (e) => e[2] ? C.mains : null);
+    else if (label === "Site bus") seg(P.regime, D.dur, y, h, (e) => e[1] === "Good" ? C.mains : C.fault);
+    else if (label === "Servers up") { g.fillStyle = C.mains; g.fillRect(PADL, y, W - PADL - PADR, h); shadeQuorum(g, X, a, b, y, y + h); }
+    else {
+      const i = +label.slice(1) - 1;
+      seg(D.energy[i].map((e) => e), D.dur, y, h, (e) => e[1] === "High" ? C.mains : e[1] === "Low" ? C.ups : C.off);
+      // battery charge line
+      g.strokeStyle = C.ink; g.lineWidth = 1.25; g.beginPath();
+      const k0 = Math.max(0, Math.floor(a / D.tick) - 1), k1 = Math.min(D.T - 1, Math.ceil(b / D.tick));
+      const stride = Math.max(1, Math.floor((k1 - k0) / (W - PADL - PADR)));
+      for (let k = k0; k <= k1; k += stride) {
+        const xx = X((k + 1) * D.tick), yy = y + h - 2 - (h - 4) * P.battery[k][i] / 100;
+        k === k0 ? g.moveTo(xx, yy) : g.lineTo(xx, yy);
+      }
+      g.stroke();
+    }
+    y += h + 6;
+  }
+  g.fillStyle = C.rule; g.fillRect(PADL, y - 2, W - PADL - PADR, 1);
+  timeAxis(g, W, y - 2, a, b, C.muted);
+  playhead(g, X(S.t), 4, y - 4, C.accent);
+  dimFuture(g, X(S.t), W, 4, y - 4, C.panel);
+}
+function dimFuture(g, x, W, y0, y1, col) {
+  if (x >= W - PADR) return;
+  g.globalAlpha = 0.55; g.fillStyle = col; g.fillRect(Math.max(PADL, x + 1), y0, W - PADR - Math.max(PADL, x + 1), y1 - y0); g.globalAlpha = 1;
+}
+function playhead(g, x, y0, y1, col) { if (x < PADL - 1) return; g.fillStyle = col; g.fillRect(Math.round(x) - 1, y0, 2, y1 - y0); }
+
+function drawChart(p) {
+  const cv = document.querySelector(`canvas[data-cv="${p.id}"]`), s = S.data.protocols[p.id].series;
+  const [g, W, H] = prep(cv);
+  const [a, b] = view(), X = (t) => PADL + (t - a) / (b - a) * (W - PADL - PADR);
+  const C = { ink: css("--ink"), muted: css("--muted"), rule: css("--rule"), fault: css("--fault"), accent: css("--accent"), pc: css("--" + p.id), panel: css("--panel") };
+  const top = 14, bot = H - 20, ph = bot - top, PW = W - PADL - PADR;
+  shadeQuorum(g, X, a, b, top, bot);
+  // grid
+  g.fillStyle = C.rule;
+  for (const f of [0, 0.5, 1]) g.fillRect(PADL, Math.round(bot - f * ph), PW, 1);
+  g.font = `11px ${css("--mono")}`; g.fillStyle = C.muted; g.textBaseline = "middle";
+  g.textAlign = "right"; g.fillText(`${D.cmax}/s`, PADL - 6, top); g.fillText("0", PADL - 6, bot);
+  g.textAlign = "left"; g.fillText(String(D.pmax), W - PADR + 4, top);
+  // per-pixel aggregation
+  const cols = Math.max(1, Math.floor(PW)), tpp = (b - a) / cols;
+  const area = [], pend = [];
+  for (let c = 0; c < cols; c++) {
+    const t0 = a + c * tpp, t1 = t0 + tpp;
+    let k0 = Math.max(0, Math.floor(t0 / D.tick)), k1 = Math.min(D.T, Math.max(k0 + 1, Math.floor(t1 / D.tick)));
+    if (k0 >= D.T) { area.push(null); pend.push(null); continue; }
+    let sum = 0, pm = 0, cnt = 0;
+    for (let k = k0; k < k1; k++) { sum += s.commits[k]; pm = Math.max(pm, s.pending[k]); cnt++; }
+    area.push(sum / cnt / D.tick); pend.push(pm);
+  }
+  g.fillStyle = C.pc; g.globalAlpha = 0.85;
+  for (let c = 0; c < cols; c++) if (area[c] != null) { const h = Math.min(1, area[c] / D.cmax) * ph; g.fillRect(PADL + c, bot - h, 1, h); }
+  g.globalAlpha = 1;
+  g.strokeStyle = C.ink; g.lineWidth = 1.25; g.beginPath(); let started = false;
+  for (let c = 0; c < cols; c++) { if (pend[c] == null) continue; const yy = bot - Math.min(1, pend[c] / D.pmax) * ph; started ? g.lineTo(PADL + c + 0.5, yy) : (g.moveTo(PADL + c + 0.5, yy), started = true); }
+  g.stroke();
+  // violations
+  const k0 = Math.max(0, Math.floor(a / D.tick) - 1), k1 = Math.min(D.T - 1, Math.ceil(b / D.tick));
+  g.fillStyle = C.fault;
+  for (let k = k0; k <= k1; k++) if (s.viol[k]) { const x = X((k + 1) * D.tick); g.fillRect(Math.round(x) - 1, 2, 2, bot - 2); }
+  // TLC divergence marker
+  if (p.id === "synod" && S.tlc && S.tlc.time != null && S.tlc.time >= a && S.tlc.time <= b) {
+    const x = X(S.tlc.time); g.fillStyle = C.accent; g.beginPath(); g.moveTo(x, 1); g.lineTo(x + 6, 7); g.lineTo(x, 13); g.lineTo(x - 6, 7); g.closePath(); g.fill();
+  }
+  timeAxis(g, W, bot, a, b, C.muted);
+  playhead(g, X(S.t), 2, bot, C.accent);
+  dimFuture(g, X(S.t), W, 2, bot, C.panel);
+}
+
+// ---------- interaction & loop ----------
+function seekFromEvent(cv, ev) {
+  const r = cv.getBoundingClientRect(), x = ev.clientX - r.left;
+  if (x < PADL) return;
+  const [a, b] = view();
+  S.t = Math.max(0, Math.min(D.dur, a + (x - PADL) / (r.width - PADL - PADR) * (b - a)));
+  S.dirty = true;
+}
+function bindCanvas(cv) {
+  let down = false;
+  cv.addEventListener("pointerdown", (e) => { if (!D) return; down = true; cv.setPointerCapture(e.pointerId); seekFromEvent(cv, e); });
+  cv.addEventListener("pointermove", (e) => { if (down) seekFromEvent(cv, e); });
+  cv.addEventListener("pointerup", () => { down = false; });
+}
+function syncPlayBtn() { const b = $("#btnPlay"); b.textContent = S.playing ? "Pause" : "Play"; b.setAttribute("aria-label", S.playing ? "Pause" : "Play"); }
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (D && S.playing) {
+    S.t += dt * +$("#selSpeed").value;
+    if (S.t >= D.dur) { S.t = D.dur; S.playing = false; syncPlayBtn(); }
+    S.dirty = true;
+  }
+  if (D && S.dirty) {
+    S.dirty = false;
+    updateDom();
+    drawPower();
+    for (const p of PROTOS) drawChart(p);
+  }
+  requestAnimationFrame(frame);
+}
+
+$("#btnPlay").addEventListener("click", () => {
+  if (!D) return;
+  if (!S.playing && S.t >= D.dur - D.tick) S.t = 0;
+  S.playing = !S.playing; syncPlayBtn(); S.dirty = true;
+});
+$("#scrub").addEventListener("input", (e) => { S.t = +e.target.value; S.dirty = true; });
+$("#selWin").addEventListener("change", () => { S.dirty = true; });
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || /INPUT|SELECT|BUTTON|TEXTAREA/.test(document.activeElement.tagName)) return;
+  e.preventDefault(); $("#btnPlay").click();
+});
+new ResizeObserver(() => { S.dirty = true; }).observe(document.body);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { S.dirty = true; });
+new MutationObserver(() => { S.dirty = true; }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+bindCanvas($("#cvPower"));
+boot().then(() => document.querySelectorAll("canvas[data-cv]").forEach(bindCanvas));
+</script>

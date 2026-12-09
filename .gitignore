@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+simulations/datacenter/results/tlc/
+simulations/datacenter/states/
+simulations/datacenter/viz/.tlc-work/

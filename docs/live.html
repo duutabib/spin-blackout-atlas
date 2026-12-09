@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Blackout Atlas Live</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a live exhibit for a policy room, calm and exact
+   IDEA an isometric model railway of the power system: substation, feeders, four datacenters on plinths, racks you can watch think
+   PICTURE one large canvas scene, depth-sorted 3D racks coloured by energy state, flowing feeders, glowing message trails; click to zoom into a site
+   COLOUR pale stone ground with white plinths (night: deep slate); green mains, amber battery, slate off, claret conflict, blue disk write, teal messages
+   TYPE Libre Caslon Text for the title, Inter for every label
+   LAYOUT laptop: slim title/controls row, stage fills the screen with corner callouts, 330px side panel; phone: stage first at 72svh, panel below */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f7,#0a0f12);--ground:light-dark(#e9edee,#0e1519);--panel:light-dark(#ffffff,#131c21);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5b646b,#93a1a6);--rule:light-dark(#d8dee1,#243239);--teal:light-dark(#0b6a70,#4fd1c5);--hi:light-dark(#1d9a76,#3fd0a0);--lo:light-dark(#d98c00,#f4b33d);--off:light-dark(#7a858c,#56636a);--bad:light-dark(#c62828,#ff6b5e);--disk:light-dark(#3b4048,#f4f7f8);
+--pTop:light-dark(#ffffff,#1d282e);--pL:light-dark(#dde3e6,#151e23);--pR:light-dark(#c6cfd4,#10171b);--rL:light-dark(#3a444b,#4a5760);--rR:light-dark(#283036,#36414a);--slot:light-dark(#56626b,#66747d);--g1:light-dark(#f4f6f6,#121b20);--g2:light-dark(#dfe5e7,#080c0e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+:root{--c-raft:light-dark(#7c4ddb,#a98bff);--c-paxos:light-dark(#c2387f,#ff7ab8);--c-synod:light-dark(#0b6a70,#4fd1c5);--c-synod-leader:light-dark(#0a6fc2,#5cb8ff)}
+body{--pc:var(--c-synod-leader)}
+body[data-proto=raft]{--pc:var(--c-raft)}
+body[data-proto=paxos]{--pc:var(--c-paxos)}
+body[data-proto=synod]{--pc:var(--c-synod)}
+body[data-proto=synod-leader]{--pc:var(--c-synod-leader)}
+.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;flex:none}
+#protoSeg button[aria-pressed=true]{background:var(--pc);border-color:var(--pc)}
+#protoSeg button[aria-pressed=true] .pdot{background:var(--panel,#fff)!important}
+.chip{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;background:color-mix(in srgb,var(--pc) 14%,var(--panel));border:1px solid var(--pc);font-size:13px;font-weight:600;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding-left:max(2vw,16px,env(safe-area-inset-left,0px));padding-right:max(2vw,16px,env(safe-area-inset-right,0px))}
+.top{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:12px 0 10px}
+h1{font:400 clamp(24px,2.3vw,32px)/1.1 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0}
+.top p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:3px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:9px;padding:3px}
+.seg>span{font-size:12px;color:var(--mut);padding:0 6px}
+button{font:500 13px Inter,sans-serif;min-height:36px;padding:5px 11px;border-radius:7px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--teal) 10%,transparent)}
+button[aria-pressed=true]{background:var(--teal);color:var(--panel)}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.solo{border:1px solid var(--rule);background:var(--panel)}
+.cut{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--rule))}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;min-height:0;padding-bottom:14px}
+.stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--rule);background:var(--ground);min-height:460px;touch-action:manipulation}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+.card{position:absolute;width:224px;padding:10px 12px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--rule);border-radius:10px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.card.on{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc)}
+.card b{display:block;font-size:14px}
+.card .st{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:2px}
+.card .st i{width:8px;height:8px;border-radius:50%;flex:none}
+.card .ct{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:6px;margin-top:6px;font-size:12px;color:var(--mut)}
+.card .ct span b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.c0{top:12px;left:12px}.c1{top:12px;right:12px}.c2{bottom:54px;left:12px}.c3{bottom:54px;right:12px}
+.legend{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--rule);border-radius:20px;padding:6px 14px;width:max-content;max-width:calc(100% - 24px)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.back{position:absolute;top:56px;left:50%;transform:translateX(-50%)}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.box{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.box h2{font:600 14px Inter,sans-serif;margin:0 0 6px}
+.box .sub{font-size:13px;color:var(--mut);margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mut);font-size:12px}
+td{font-variant-numeric:tabular-nums}
+tr.me td{font-weight:600;background:color-mix(in srgb,var(--pc) 12%,transparent)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.log{list-style:none;margin:0;padding:0;font-size:13px;max-height:230px;overflow:hidden}
+.log li{padding:5px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px}
+.log li span:first-child{color:var(--mut);font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mut);margin:0}
+a{color:var(--teal)}
+@media(max-width:1000px){html,body{height:auto}.app{height:auto}.main{grid-template-columns:minmax(0,1fr)}.stage{height:72svh;min-height:500px}.side{overflow:visible}}
+@media(max-width:600px){.chip{top:72px}.back{top:114px}.stage{height:540px;min-height:0}.card{width:146px;padding:7px 9px}.card .ct{display:none}.card b{font-size:13px}.c2{bottom:64px}.c3{bottom:64px}.legend{font-size:11px;gap:2px 10px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+
+
+<div class="app">
+  <div class="top">
+    <div>
+      <h1>Blackout Atlas Live</h1>
+      <p>Four datacenters lose power. Watch how each protocol keeps its copies in agreement. Click a site to zoom in.</p>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="protoSeg"><span>Protocol</span></div>
+      <div class="seg" id="polSeg"><span>Storage</span></div>
+      <div class="seg" id="spdSeg"><span>Speed</span></div>
+      <button class="solo" id="play">Pause</button>
+      <button class="solo cut" id="cut">Cut the grid</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="stage" id="stage">
+      <canvas id="cv" role="img" aria-label="Isometric scene of a substation feeding four datacenters, each with three server racks exchanging messages"></canvas>
+      <div id="cards"></div>
+      <div class="chip" id="chip"><i></i><span></span></div>
+      <button class="solo back" id="back" hidden>Show all four sites</button>
+      <div class="legend">
+        <span><i style="background:var(--hi)"></i>Mains</span><span><i style="background:var(--lo)"></i>Battery</span><span><i style="background:var(--off)"></i>Off</span>
+        <span><i style="background:var(--pc);border-radius:50%"></i>Message (protocol colour)</span><span><i style="border:2px solid var(--ink);border-radius:50%;background:transparent"></i>Saved at power loss</span><span><i style="background:var(--disk)"></i>Disk write</span><span><i style="background:var(--bad)"></i>Conflict</span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="box" id="detail"></div>
+      <div class="box"><h2>Live tally</h2><table id="tally"><thead><tr><th>Site</th><th>Commits</th><th>Disk writes</th><th>Energy</th><th>Conflicts</th></tr></thead><tbody></tbody></table></div>
+      <div class="box"><h2>Event log</h2><ul class="log" id="log"></ul></div>
+      <p class="note">The scene is illustrative: outages, battery times and conflict odds are scaled from the 640-run simulation so a minute here shows an hour of events. Energy and the measured table come straight from the results. <a href="index.html">Full measured results</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const RAW=[["edge","paxos","plp",0,8.5,14.73],["edge","paxos","plp-lossy",6,8.51,14.67],["edge","paxos","sync",0,16.45,31.66,3.4],["edge","paxos","volatile",9,8.46,15.39],["edge","raft","plp",0,8.45,13.5],["edge","raft","plp-lossy",3,8.43,13.57],["edge","raft","sync",0,23.39,27.82,2.84],["edge","raft","volatile",10,8.47,14.04],["edge","synod","plp",0,4.68,10.99],["edge","synod","plp-lossy",2,4.68,11.01],["edge","synod","sync",0,12.69,25.52,2.9],["edge","synod","volatile",5,4.68,11.48],["edge","synod-leader","plp",0,8.87,13.48],["edge","synod-leader","plp-lossy",0,8.87,13.5],["edge","synod-leader","sync",0,16.87,27.81,2.88],["edge","synod-leader","volatile",0,8.88,13.95],["edge-silent","paxos","plp",0,8.47,14.66],["edge-silent","paxos","plp-lossy",5,8.48,14.59],["edge-silent","paxos","sync",8,16.48,31.76,3.4],["edge-silent","paxos","volatile",10,8.55,15.21],["edge-silent","raft","plp",0,8.44,13.52],["edge-silent","raft","plp-lossy",8,8.41,13.54],["edge-silent","raft","sync",10,23.42,27.77,2.84],["edge-silent","raft","volatile",9,8.47,14.14],["edge-silent","synod","plp",0,4.71,11.06],["edge-silent","synod","plp-lossy",9,4.69,10.97],["edge-silent","synod","sync",7,12.71,25.56,2.9],["edge-silent","synod","volatile",8,4.71,11.46],["edge-silent","synod-leader","plp",0,8.89,13.51],["edge-silent","synod-leader","plp-lossy",0,8.87,13.48],["edge-silent","synod-leader","sync",1,16.84,27.84,2.88],["edge-silent","synod-leader","volatile",0,8.88,13.94],["edge-torn","paxos","plp",0,8.49,14.65],["edge-torn","paxos","plp-lossy",6,8.5,14.71],["edge-torn","paxos","sync",1,16.45,31.83,3.41],["edge-torn","paxos","volatile",10,8.48,15.46],["edge-torn","raft","plp",0,8.44,13.52],["edge-torn","raft","plp-lossy",5,8.42,13.49],["edge-torn","raft","sync",10,23.39,27.94,2.86],["edge-torn","raft","volatile",9,8.47,14.14],["edge-torn","synod","plp",0,4.68,11.04],["edge-torn","synod","plp-lossy",3,4.68,11.06],["edge-torn","synod","sync",1,12.68,25.53,2.9],["edge-torn","synod","volatile",8,4.69,11.41],["edge-torn","synod-leader","plp",0,8.86,13.47],["edge-torn","synod-leader","plp-lossy",0,8.9,13.5],["edge-torn","synod-leader","sync",0,16.89,27.8,2.88],["edge-torn","synod-leader","volatile",0,8.86,13.97],["hyperscale","paxos","plp",0,1.58,3.63],["hyperscale","paxos","plp-lossy",0,1.58,3.63],["hyperscale","paxos","sync",0,3.58,21.17,3.51],["hyperscale","paxos","volatile",0,1.58,4.21],["hyperscale","raft","plp",0,1.58,3.02],["hyperscale","raft","plp-lossy",0,1.58,3.02],["hyperscale","raft","sync",0,5.55,17.83,2.96],["hyperscale","raft","volatile",0,1.58,3.6],["hyperscale","synod","plp",0,0.87,0.87],["hyperscale","synod","plp-lossy",0,0.87,0.87],["hyperscale","synod","sync",0,2.87,15.78,2.98],["hyperscale","synod","volatile",1,0.87,1.39],["hyperscale","synod-leader","plp",0,1.63,2.48],["hyperscale","synod-leader","plp-lossy",0,1.63,2.48],["hyperscale","synod-leader","sync",0,3.64,17.27,2.96],["hyperscale","synod-leader","volatile",0,1.63,3.07]];
+const DB={};RAW.forEach(r=>{DB[r[0]+'|'+r[1]+'|'+r[2]]={unsafe:r[3],p50:r[4],mJ:r[5],fsync:r[6]||0}});
+const get=(s,p,q)=>DB[s+'|'+p+'|'+q];
+const SITES=[
+ {id:'hyperscale',name:'Hyperscale campus',sub:'Grid plus generator, long UPS',gen:true,ups:[16,16],gap:28,dur:[6,24],tear:0,cx:-7,cy:-7},
+ {id:'edge',name:'Edge cabinet',sub:'No generator, worn batteries',gen:false,ups:[3,8],gap:12,dur:[4,13],tear:0,cx:7,cy:-7},
+ {id:'edge-torn',name:'Edge, torn writes',sub:'Torn writes on battery, caught by checksums',gen:false,ups:[3,8],gap:12,dur:[4,13],tear:1,cx:-7,cy:7},
+ {id:'edge-silent',name:'Edge, silent corruption',sub:'Torn writes read back as wrong data',gen:false,ups:[3,8],gap:12,dur:[4,13],tear:2,cx:7,cy:7}];
+const PROTOS=[['raft','Raft'],['paxos','Multi-Paxos'],['synod','SynodEnergy'],['synod-leader','SynodEnergy + leader']];
+const POLS=[['sync','Disk write every request'],['volatile','Memory only'],['plp','Save at power loss'],['plp-lossy','Save at power loss, 90%']];
+const pName=id=>PROTOS.find(p=>p[0]==id)[1],qName=id=>POLS.find(p=>p[0]==id)[1];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=(x,d=0)=>x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const $=id=>document.getElementById(id);
+const RACKS=[[-2.4,1.0],[1.0,-2.4],[1.6,1.6]];
+let WALL=0,washAt=-9,proto='synod-leader',pol='plp',speed=1,focus=-1,sel=1,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- simulation (illustrative, odds from the measured runs) ---------- */
+let seed=7;const R=()=>(seed=seed*16807%2147483647)/2147483647;const rr=a=>a[0]+R()*(a[1]-a[0]);
+let T=0,S=[],MSG=[],LOG=[],TIM=[],FX=[];
+function resetSim(){seed=7;T=0;MSG=[];LOG=[];TIM=[];FX=[];
+ S=SITES.map(s=>({s,grid:true,gen:false,genAt:0,genFail:false,outEnd:0,nextOut:s.gap*(0.25+R()*0.7),
+  nodes:[0,1,2].map(()=>({e:'H',batt:1,ups:rr(s.ups),boot:0,mem:'ok',badge:'',bc:'',bt:0,disk:0,act:0})),
+  leader:-1,commits:0,fsyncs:0,mJ:0,bad:0,busy:false,stall:false,cmd:0,nextCmd:R()*0.8,status:'Mains power',sc:'hi',flash:0}));
+ log(null,pName(proto)+', '+qName(pol).toLowerCase(),'mut')}
+function log(st,txt,c){LOG.unshift({t:T,site:st?st.s.name:'',txt,c});if(LOG.length>14)LOG.length=14}
+const badge=(n,t,c)=>{n.badge=t;n.bc=c;n.bt=T+2.8};
+const fed=st=>st.grid||st.gen;
+const ring=(st,i,c)=>FX.push({k:'ring',st,i,c,t0:T,d:1.1});
+function goOff(st,i){const n=st.nodes[i];n.e='O';n.batt=0;
+ if(pol=='plp'||(pol=='plp-lossy'&&R()<0.9)){n.mem='saved';badge(n,'saved','ink');ring(st,i,'ink')}
+ else if(pol=='plp-lossy'){n.mem='forgot';badge(n,'save failed','bad');log(st,'Node '+(i+1)+' lost power; emergency save failed','bad')}
+ else if(pol=='volatile'){n.mem='forgot';badge(n,'forgot','bad');log(st,'Node '+(i+1)+' lost power and forgot its votes','lo')}
+ else{n.mem=st.s.tear?'torn':'saved';badge(n,'on disk','mut')}
+ if(st.leader==i)st.leader=-1}
+function recover(st,i){const n=st.nodes[i];n.e='H';n.boot=0;const m=get(st.s.id,proto,pol);
+ if((n.mem=='forgot'||n.mem=='torn')&&R()<m.unsafe/10*0.55){st.bad++;st.flash=T;badge(n,'conflict','bad');ring(st,i,'bad');
+  log(st,'Conflicting decision after node '+(i+1)+' rejoined: '+(n.mem=='torn'?(st.s.tear==2?'a corrupted record read back as a vote':'a torn write cut its log'):'it had forgotten a vote'),'bad')}
+ else badge(n,n.mem=='saved'?'restored':'rejoined','hi');n.mem='ok'}
+const send=(st,a,b,cb)=>MSG.push({st,a,b,t0:T,d:0.42,cb});
+const after=(d,f)=>TIM.push({t:T+d,f});
+function commit(st){const m=get(st.s.id,proto,pol);st.commits++;st.mJ+=m.mJ;st.busy=false;
+ if(pol=='sync'){st.fsyncs+=m.fsync;st.nodes.forEach(n=>{if(n.e!='O')n.disk=T+0.35})}}
+function command(st){const up=[0,1,2].filter(i=>st.nodes[i].e!='O');if(up.length<2)return;
+ st.busy=true;const id=++st.cmd,fail=()=>{if(st.cmd==id)st.busy=false};
+ if(proto=='synod'){if(up.length==3)st.stall=false;if(st.stall){fail();return}
+  let got=0;[0,1,2].forEach(i=>send(st,'c',i,()=>{if(st.nodes[i].e=='O')return;send(st,i,'c',()=>{if(++got==up.length){
+   if(up.length==2&&R()<0.15){st.stall=true;st.busy=false;log(st,'Split vote with a node down: waits for the third node','lo')}else commit(st)}})}));
+  after(2,fail);return}
+ if(st.leader<0||st.nodes[st.leader].e=='O'){const L=up[Math.floor(R()*up.length)];
+  [0,1,2].filter(i=>i!=L).forEach(i=>send(st,L,i,()=>{if(st.nodes[i].e!='O')send(st,i,L,()=>{})}));
+  after(0.95,()=>{if(st.nodes[L].e!='O'){st.leader=L;log(st,'Node '+(L+1)+' elected leader','mut')}fail()});return}
+ const L=st.leader;let acks=0;
+ send(st,'c',L,()=>{if(st.nodes[L].e=='O')return fail();
+  [0,1,2].filter(i=>i!=L).forEach(i=>send(st,L,i,()=>{if(st.nodes[i].e=='O')return;send(st,i,L,()=>{if(++acks==1)commit(st)})}))});
+ after(2,fail)}
+function cutGrid(st,d){st.grid=false;st.gen=false;st.outEnd=T+d;st.genAt=T+1.2;st.genFail=st.s.gen&&R()<0.1;
+ log(st,st.s.gen?(st.genFail?'Grid lost; generator failed to start':'Grid lost; UPS carries the load'):'Grid lost; racks on battery','lo')}
+function step(dt){T+=dt;
+ S.forEach(st=>{const s=st.s;
+  if(st.grid&&T>=st.nextOut)cutGrid(st,rr(s.dur));
+  if(!st.grid){if(s.gen&&!st.gen&&!st.genFail&&T>=st.genAt){st.gen=true;log(st,'Generator picked up the load','hi')}
+   if(T>=st.outEnd){st.grid=true;st.gen=false;st.nextOut=T+s.gap*(0.6+R()*0.8);log(st,'Grid restored','hi')}}
+  const f=fed(st);
+  st.nodes.forEach((n,i)=>{
+   if(!f){if(n.e=='H')n.e='L';if(n.e=='L'){n.batt-=dt/n.ups;if(n.batt<=0)goOff(st,i)}}
+   else if(n.e=='O'){if(!n.boot){n.boot=T+1.6;badge(n,'booting','mut')}else if(T>=n.boot)recover(st,i)}
+   else{n.e='H';n.batt=Math.min(1,n.batt+dt*0.2)}});
+  const up=st.nodes.filter(n=>n.e!='O').length;
+  st.status=!f?(up?'Grid down, on batteries':'Blackout'):st.gen?'Running on generator':up<2?'Booting':(proto=='synod'&&st.stall)?'Split vote, waiting':'Mains power';
+  st.sc=!f?(up?'lo':'off'):st.gen?'lo':(proto=='synod'&&st.stall)?'lo':'hi';
+  if(st.gen&&R()<dt*7)FX.push({k:'puff',st,t0:T,d:2.2,j:R()});
+  if(!st.busy&&T>=st.nextCmd){st.nextCmd=T+0.8;command(st)}});
+ for(let k=MSG.length-1;k>=0;k--){const m=MSG[k];if(T-m.t0>=m.d){MSG.splice(k,1);
+  if(m.b!=='c'){const n=m.st.nodes[m.b];if(n.e=='O')FX.push({k:'drop',st:m.st,i:m.b,t0:T,d:0.6});else n.act=T+0.25}m.cb()}}
+ for(let k=TIM.length-1;k>=0;k--){if(T>=TIM[k].t){const f=TIM[k].f;TIM.splice(k,1);f()}}
+ for(let k=FX.length-1;k>=0;k--)if(T-FX[k].t0>FX[k].d)FX.splice(k,1)}
+
+/* ---------- colours (resolved for canvas) ---------- */
+const NAMES=['pc','ink','mut','rule','panel','teal','hi','lo','off','bad','disk','pTop','pL','pR','rL','rR','slot','g1','g2','ground'];
+let C={},GLOW={};
+function readCols(){const p=document.createElement('span');document.body.appendChild(p);
+ NAMES.forEach(n=>{p.style.color='var(--'+n+')';C[n]=getComputedStyle(p).color});p.remove();
+ ['pc','ink','teal','disk','bad','hi'].forEach(n=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,C[n]);gr.addColorStop(.25,alpha(C[n],.55));gr.addColorStop(1,alpha(C[n],0));g.fillStyle=gr;g.fillRect(0,0,64,64);GLOW[n]=c})}
+function alpha(c,a){const m=c.match(/[\d.]+/g)||[0,0,0];return`rgba(${m[0]},${m[1]},${m[2]},${a})`}
+
+/* ---------- isometric camera ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const C30=Math.cos(Math.PI/6);
+let W=0,H=0,dpr=1,cam={x:0,y:-2,s:16},camT={x:0,y:-2,s:16};
+const P=(x,y,z)=>[((x-y)*C30-cam.x)*cam.s+W/2,(((x+y)*.5-z)-cam.y)*cam.s+H/2];
+function target(){if(focus<0){const s=Math.min(W/46,(H-70)/30);camT={x:0,y:-1.6,s}}
+ else{const st=SITES[focus];camT={x:(st.cx-st.cy)*C30,y:(st.cx+st.cy)*.5-1.6,s:Math.min(W/19,(H-60)/14.5)}}}
+function resize(){const r=stage.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(2,window.devicePixelRatio||1);
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);target();cam={...camT};frame()}
+function poly(pts,fill,stroke){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+ if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function box(x,y,z,w,d,h,top,l,r){
+ poly([P(x,y+d,z),P(x+w,y+d,z),P(x+w,y+d,z+h),P(x,y+d,z+h)],l);
+ poly([P(x+w,y,z),P(x+w,y+d,z),P(x+w,y+d,z+h),P(x+w,y,z+h)],r);
+ poly([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)],top)}
+const line=(a,b,c,w)=>{ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()};
+const isoEllipse=(x,y,z,r,c,w)=>{const p=P(x,y,z);ctx.beginPath();ctx.ellipse(p[0],p[1],r*1.2247*cam.s,r*.7071*cam.s,0,0,Math.PI*2);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()};
+function cable(a,b,sag,col,w,flow){ctx.beginPath();for(let k=0;k<=16;k++){const t=k/16,p=P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t-sag*Math.sin(Math.PI*t));k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}
+ ctx.strokeStyle=col;ctx.lineWidth=w;if(flow){ctx.setLineDash([Math.max(3,cam.s*.25),Math.max(6,cam.s*.55)]);ctx.lineDashOffset=-T*cam.s*1.6}else ctx.setLineDash(flow===false?[3,5]:[]);ctx.stroke();ctx.setLineDash([])}
+
+/* ---------- scene pieces ---------- */
+const nodeW=(st,i)=>[st.s.cx+RACKS[i][0],st.s.cy+RACKS[i][1]];
+const corner=s=>[-Math.sign(s.cx),-Math.sign(s.cy)];
+const swPos=s=>{const[dx,dy]=corner(s);return[s.cx+3.9*dx,s.cy+3.9*dy]};
+function platform(st){const s=st.s,x=s.cx-5,y=s.cy-5,blk=!fed(st)&&st.nodes.every(n=>n.e=='O');
+ box(x,y,-0.7,10,10,0.7,C.pTop,C.pL,C.pR);
+ poly([P(x,y+10,-0.7),P(x+10,y+10,-0.7),P(x+10,y+10,-0.48),P(x,y+10,-0.48)],alpha(C.pc,.9));
+ poly([P(x+10,y,-0.7),P(x+10,y+10,-0.7),P(x+10,y+10,-0.48),P(x+10,y,-0.48)],alpha(C.pc,.7));
+ ctx.lineWidth=1;ctx.strokeStyle=alpha(C.mut,.12);
+ for(let k=1;k<10;k++){line(P(x+k,y,0),P(x+k,y+10,0),alpha(C.mut,.12),1);line(P(x,y+k,0),P(x+10,y+k,0),alpha(C.mut,.12),1)}
+ const top=[P(x,y,0),P(x+10,y,0),P(x+10,y+10,0),P(x,y+10,0)];
+ if(blk)poly(top,'rgba(0,0,0,.22)');
+ if(!fed(st)){ctx.lineWidth=2.5;poly(top,null,alpha(C.lo,.45+.35*Math.sin(T*5)))}
+ if(T-st.flash<1.2){ctx.lineWidth=3;poly(top,null,alpha(C.bad,1-(T-st.flash)/1.2))}
+ const me=SITES.indexOf(s)===sel;ctx.lineWidth=me?3:1.6;poly(top,null,alpha(C.pc,me?.95:.5));
+ const wa=WALL-washAt;if(wa<1.2)poly(top,alpha(C.pc,.3*(1-wa/1.2)));
+ ctx.lineWidth=1}
+function rack(st,i){const n=st.nodes[i],[px,py]=nodeW(st,i),w=1.3,d=1.0,h=2.8,x=px-w/2,y=py-d/2,on=n.e!='O';
+ const sp=P(px+.55,py+.55,0);ctx.beginPath();ctx.ellipse(sp[0],sp[1],1.1*cam.s,.5*cam.s,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.13)';ctx.fill();
+ const topC=n.e=='H'?C.hi:n.e=='L'?C.lo:C.off;
+ box(x,y,0,w,d,h,topC,on?C.rL:alpha(C.rL,.75),on?C.rR:alpha(C.rR,.75));
+ for(let k=0;k<7;k++){const z=.25+k*.36;line(P(x+.1,y+d,z),P(x+w-.1,y+d,z),C.slot,Math.max(1,cam.s*.05));
+  if(on){const lit=Math.sin(T*(3+((i*7+k*3)%5))+k*1.7+i)>-.2||T<n.act;const p=P(x+w-.2,y+d,z+.15);
+   ctx.fillStyle=lit?(n.e=='H'?(T<n.act?'#e9fff6':C.hi):C.lo):alpha(C.slot,.8);ctx.beginPath();ctx.arc(p[0],p[1],Math.max(1.2,cam.s*.06),0,7);ctx.fill()}}
+ const bx=x+w,by0=y+.35,by1=y+.65,bh=h*.8;
+ poly([P(bx,by0,.25),P(bx,by1,.25),P(bx,by1,.25+bh),P(bx,by0,.25+bh)],'rgba(0,0,0,.35)');
+ if(n.batt>0)poly([P(bx,by0,.25),P(bx,by1,.25),P(bx,by1,.25+bh*n.batt),P(bx,by0,.25+bh*n.batt)],n.batt<.3?C.bad:n.e=='L'?C.lo:C.hi);
+ if(T<n.disk){const p=P(px,py,h+.05),g=GLOW.disk,sz=cam.s*2.6;ctx.drawImage(g,p[0]-sz/2,p[1]-sz/2,sz,sz)}
+ if(proto!='synod'&&st.leader==i&&on){const p=P(px,py,h+1.15+Math.sin(T*2.5)*.12),r=cam.s*.32,sq=Math.abs(Math.cos(T*1.6));
+  poly([[p[0],p[1]-r*1.3],[p[0]+r*sq,p[1]],[p[0],p[1]+r*1.3],[p[0]-r*sq,p[1]]],C.pc)}}
+function kiosk(st){const s=st.s;box(s.cx-.35,s.cy-.35,0,.7,.7,.8,C.pTop,C.pL,C.pR);
+ const a=P(s.cx,s.cy,.8),b=P(s.cx,s.cy,1.5);line(a,b,C.mut,1.2);ctx.fillStyle=C.pc;ctx.beginPath();ctx.arc(b[0],b[1],Math.max(2,cam.s*.09),0,7);ctx.fill()}
+function switchgear(st){const[x,y]=swPos(st.s);box(x-.45,y-.45,0,.9,.9,1.3,C.pTop,C.pL,C.pR);
+ const p=P(x,y+.45,.8);ctx.fillStyle=fed(st)?(st.gen?C.lo:C.hi):C.off;ctx.beginPath();ctx.arc(p[0],p[1],Math.max(2,cam.s*.1),0,7);ctx.fill()}
+function generator(st){const s=st.s,[dx,dy]=corner(s),x=s.cx+3.7*dx,y=s.cy+1.6*dy;
+ box(x-.8,y-.5,0,1.6,1.0,.95,C.pTop,C.pL,C.pR);box(x+.25,y-.15,.95,.3,.3,.8,C.rL,C.rL,C.rR);
+ const p=P(x,y+.5,.5);ctx.fillStyle=st.gen?C.lo:st.genFail&&!st.grid?C.bad:C.off;ctx.beginPath();ctx.arc(p[0],p[1],Math.max(2,cam.s*.1),0,7);ctx.fill();
+ if(st.gen)cable([x,y,.6],[...swPos(s),.7],0,C.lo,Math.max(1.5,cam.s*.1),true)}
+function ups(st){const s=st.s,[dx,dy]=corner(s),x=s.cx+1.6*dx,y=s.cy+3.7*dy,ch=Math.min(...st.nodes.map(n=>n.batt));
+ box(x-.5,y-.5,0,1,1,.9,C.rL,C.rL,C.rR);
+ const z0=.15,z1=.15+.6*Math.max(0,ch);poly([P(x+.5,y-.3,z0),P(x+.5,y+.3,z0),P(x+.5,y+.3,z1),P(x+.5,y-.3,z1)],ch<.3?C.bad:fed(st)?C.hi:C.lo)}
+function pylon(x,y,h){const a=P(x-.35,y,0),b=P(x+.35,y,0),c=P(x,y-.35,0),d=P(x,y+.35,0),t=P(x,y,h),arm1=P(x-.6,y+.6,h-.3),arm2=P(x+.6,y-.6,h-.3);
+ const lw=Math.max(1,cam.s*.06);[a,b,c,d].forEach(q=>line(q,t,C.mut,lw));line(arm1,arm2,C.mut,lw)}
+function substation(){box(-1.6,-1.6,-0.3,3.2,3.2,0.3,C.pTop,C.pL,C.pR);
+ [[-1.2,-.4],[.2,-1.2]].forEach(([x,y])=>{box(x,y,0,1,1,1.1,C.rL,C.rL,C.rR);for(let k=0;k<4;k++)line(P(x+1,y+.15+k*.23,.15),P(x+1,y+.15+k*.23,.95),C.slot,1)})}
+const feederTop=()=>[0.4,0.4,3.4];
+function feeders(){const o=feederTop();S.forEach(st=>{const[sx,sy]=swPos(st.s),mx=(o[0]+sx)/2,my=(o[1]+sy)/2,m=[mx,my,2.6],e=[sx,sy,1.3];
+  const live=st.grid,col=live?C.hi:C.off,w=Math.max(1.5,cam.s*.09);
+  if(live){cable(o,m,.5,alpha(C.hi,.25),w*3,null);cable(m,e,.4,alpha(C.hi,.25),w*3,null)}
+  cable(o,m,.5,col,w,live?true:false);cable(m,e,.4,col,w,live?true:false)})}
+
+/* ---------- frame ---------- */
+const endW=(st,e)=>{if(e==='c')return[st.s.cx,st.s.cy,1.55];const[x,y]=nodeW(st,e);return[x,y,3.0]};
+function frame(){if(!W)return;ctx.setTransform(dpr,0,0,dpr,0,0);
+ const g=ctx.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);g.addColorStop(0,C.g1);g.addColorStop(1,C.g2);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ for(let k=-14;k<=14;k+=2){line(P(k,-14,-0.7),P(k,14,-0.7),alpha(C.mut,.06),1);line(P(-14,k,-0.7),P(14,k,-0.7),alpha(C.mut,.06),1)}
+ const order=[0,1,2,3].sort((a,b)=>(SITES[a].cx+SITES[a].cy)-(SITES[b].cx+SITES[b].cy));
+ order.forEach(i=>platform(S[i]));
+ FX.forEach(f=>{if(f.k=='ring'){const k=(T-f.t0)/f.d,[x,y]=nodeW(f.st,f.i);ctx.globalAlpha=1-k;isoEllipse(x,y,0,.9+1.6*k,C[f.c],3);ctx.globalAlpha=1}});
+ const L=[{k:0,f:substation},{k:0.8,f:()=>pylon(.4,.4,3.4)}];
+ S.forEach(st=>{const s=st.s,[sx,sy]=swPos(s);
+  L.push({k:sx+sy,f:()=>switchgear(st)},{k:s.cx+s.cy,f:()=>kiosk(st)});
+  const[dx,dy]=corner(s);L.push({k:s.cx+1.6*dx+s.cy+3.7*dy,f:()=>ups(st)});
+  if(s.gen)L.push({k:s.cx+3.7*dx+s.cy+1.6*dy,f:()=>generator(st)});
+  const mx=(.4+sx)/2,my=(.4+sy)/2;L.push({k:mx+my,f:()=>pylon(mx,my,2.6)});
+  [0,1,2].forEach(i=>{const[x,y]=nodeW(st,i);L.push({k:x+y,f:()=>rack(st,i)})})});
+ feeders();
+ L.sort((a,b)=>a.k-b.k).forEach(o=>o.f());
+ FX.forEach(f=>{const k=(T-f.t0)/f.d;
+  if(f.k=='puff'){const s=f.st.s,[dx,dy]=corner(s),p=P(s.cx+3.7*dx+.4+f.j*.3,s.cy+1.6*dy,1.9+k*2.2);ctx.fillStyle=alpha(C.mut,.28*(1-k));ctx.beginPath();ctx.arc(p[0],p[1],cam.s*(.18+k*.45),0,7);ctx.fill()}
+  if(f.k=='drop'){const[x,y]=nodeW(f.st,f.i),p=P(x,y,3.2+k*.6),r=cam.s*.22;ctx.globalAlpha=1-k;line([p[0]-r,p[1]-r],[p[0]+r,p[1]+r],C.bad,2);line([p[0]-r,p[1]+r],[p[0]+r,p[1]-r],C.bad,2);ctx.globalAlpha=1}});
+ const gs=Math.max(14,cam.s*1.25);
+ MSG.forEach(m=>{const a=endW(m.st,m.a),b=endW(m.st,m.b),k=Math.min(1,(T-m.t0)/m.d);
+  for(let j=5;j>=0;j--){const t=Math.max(0,k-j*.05),p=P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t+1.1*Math.sin(Math.PI*t));
+   if(j){ctx.fillStyle=alpha(C.pc,.14*(6-j)/6);ctx.beginPath();ctx.arc(p[0],p[1],gs*.16*(1-j*.12),0,7);ctx.fill()}
+   else{ctx.drawImage(GLOW.pc,p[0]-gs/2,p[1]-gs/2,gs,gs);ctx.fillStyle=C.panel;ctx.beginPath();ctx.arc(p[0],p[1],gs*.09,0,7);ctx.fill()}}});
+ ctx.font='600 12px Inter, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ S.forEach(st=>st.nodes.forEach((n,i)=>{if(T>=n.bt||!n.badge)return;const[x,y]=nodeW(st,i),p=P(x,y,proto!='synod'&&st.leader==i?4.9:4.1),tw=ctx.measureText(n.badge).width+14;
+  ctx.globalAlpha=Math.min(1,(n.bt-T)*2);poly([[p[0]-tw/2,p[1]-10],[p[0]+tw/2,p[1]-10],[p[0]+tw/2,p[1]+10],[p[0]-tw/2,p[1]+10]],C.panel,C[n.bc]);
+  ctx.fillStyle=C[n.bc];ctx.fillText(n.badge,p[0],p[1]+.5);ctx.globalAlpha=1}));
+ if(focus<0)leaders()}
+const CARDPT=[['left',-5,5,'br'],['top',-5,-5,'bl'],['bottom',5,5,'tr'],['right',5,-5,'tl']];
+function leaders(){cards.forEach((c,i)=>{const s=SITES[i],cp=CARDPT[i],tp=P(s.cx+cp[1],s.cy+cp[2],0);
+ const r={l:c.offsetLeft,t:c.offsetTop,w:c.offsetWidth,h:c.offsetHeight},a=[cp[3][1]=='r'?r.l+r.w:r.l,cp[3][0]=='b'?r.t+r.h:r.t];
+ ctx.setLineDash([2,4]);line(a,tp,alpha(C.mut,.7),1);ctx.setLineDash([]);ctx.fillStyle=C.mut;ctx.beginPath();ctx.arc(tp[0],tp[1],3,0,7);ctx.fill()})}
+
+/* ---------- HTML around the canvas ---------- */
+$('cards').innerHTML=SITES.map((s,i)=>`<div class="card c${i}" data-i="${i}" role="button" tabindex="0"><b>${esc(s.name)}</b><div class="st"><i></i><span></span></div><div class="ct"><span><b>0</b> commits</span><span><b>0</b> conflicts</span><span><b>0</b> J</span></div></div>`).join('');
+const cards=[...document.querySelectorAll('.card')];
+cards.forEach(c=>{const go=()=>setFocus(+c.dataset.i);c.onclick=go;c.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}}});
+function setFocus(i){focus=i;if(i>=0)sel=i;target();$('back').hidden=focus<0;cards.forEach((c,k)=>{c.classList.toggle('on',k==sel);c.hidden=focus>=0&&k!=focus});renderSide()}
+$('back').onclick=()=>setFocus(-1);
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),ix=(e.clientX-r.left-W/2)/cam.s+cam.x,iy=(e.clientY-r.top-H/2)/cam.s+cam.y,
+ a=ix/C30,b=2*iy,x=(a+b)/2,y=(b-a)/2,hit=SITES.findIndex(s=>Math.abs(x-s.cx)<5&&Math.abs(y-s.cy)<5);setFocus(hit==focus?-1:hit)});
+function paintCards(){cards.forEach((c,i)=>{const st=S[i],sp=c.querySelectorAll('.ct b');c.querySelector('.st i').style.background='var(--'+st.sc+')';
+ c.querySelector('.st span').textContent=st.status;sp[0].textContent=fmt(st.commits);sp[1].textContent=st.bad;sp[1].style.color=st.bad?'var(--bad)':'';sp[2].textContent=fmt(st.mJ/1000,1)})}
+function renderSide(){const s=SITES[sel],st=S[sel];
+ $('detail').innerHTML=`<h2>${esc(s.name)}</h2><p class="sub">${esc(s.sub)}</p>
+ <table><thead><tr><th>Node</th><th>Power</th><th>Battery</th><th>Memory</th></tr></thead><tbody id="nodes"></tbody></table>
+ <h2 style="margin-top:12px">Measured here, ${esc(qName(pol).toLowerCase())}</h2>
+ <table><thead><tr><th>Protocol</th><th>Conflicts</th><th>mJ/commit</th><th>Median</th></tr></thead><tbody>${PROTOS.map(p=>{const m=get(s.id,p[0],pol);
+  return`<tr class="${p[0]==proto?'me':''}"><td><span class="pdot" style="background:var(--c-${p[0]})"></span>${p[1]}</td><td style="color:${m.unsafe?'var(--bad)':'inherit'}">${m.unsafe}/10</td><td>${m.mJ.toFixed(1)}</td><td>${m.p50.toFixed(1)} ms</td></tr>`}).join('')}</tbody></table>
+ <p class="note" style="margin-top:6px">Conflicts: runs out of 10 (one simulated hour each) where a request was decided two ways.</p>`;paintNodes()}
+function paintNodes(){const tb=$('nodes');if(!tb)return;const st=S[sel];
+ tb.innerHTML=st.nodes.map((n,i)=>{const pw=n.e=='H'?['hi','Mains']:n.e=='L'?['lo','Battery']:['off',n.boot?'Booting':'Off'];
+  const mem=n.mem=='forgot'?'<span style="color:var(--bad)">forgot</span>':n.mem=='saved'?'saved':n.mem=='torn'?'on disk, at risk':n.e=='O'?'empty':'live';
+  return`<tr><td>n${i+1}${proto!='synod'&&st.leader==i?' (leader)':''}</td><td><span class="dot" style="background:var(--${pw[0]})"></span>${pw[1]}</td><td>${Math.round(n.batt*100)}%</td><td>${mem}</td></tr>`}).join('')}
+function paintSide(){paintNodes();
+ $('tally').tBodies[0].innerHTML=S.map((st,i)=>`<tr class="${i==sel?'me':''}"><td>${esc(st.s.name)}</td><td>${fmt(st.commits)}</td><td>${fmt(Math.round(st.fsyncs))}</td><td>${fmt(st.mJ/1000,1)} J</td><td style="color:${st.bad?'var(--bad)':'inherit'}">${st.bad}</td></tr>`).join('');
+ $('log').innerHTML=LOG.map(l=>`<li><span>${l.t.toFixed(0)} s</span><span>${l.site?'<b>'+esc(l.site)+'</b> ':''}<span style="color:var(--${l.c=='mut'?'ink':l.c})">${esc(l.txt)}</span></span></li>`).join('')}
+
+/* ---------- controls ---------- */
+function seg(id,items,cur,set){const el=$(id);items.forEach(([k,l])=>{const b=document.createElement('button');if(id=='protoSeg')b.innerHTML='<span class="pdot" style="background:var(--c-'+k+')"></span>'+esc(l);else b.textContent=l;b.setAttribute('aria-pressed',k===cur);
+ b.onclick=()=>{set(k);el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};el.appendChild(b)})}
+seg('protoSeg',PROTOS,proto,k=>{proto=k;applyProto();resetSim();renderSide()});
+function applyProto(){document.body.dataset.proto=proto;readCols();washAt=WALL;$('chip').querySelector('span').textContent='Protocol: '+pName(proto)}
+seg('polSeg',POLS,pol,k=>{pol=k;resetSim();renderSide()});
+seg('spdSeg',[[1,'1×'],[2,'2×'],[4,'4×']],speed,k=>{speed=k});
+const pb=$('play');const setPlay=v=>{playing=v;pb.textContent=v?'Pause':'Play';pb.setAttribute('aria-pressed',String(!v))};setPlay(playing);
+pb.onclick=()=>setPlay(!playing);
+$('cut').onclick=()=>S.forEach(st=>{if(st.grid)cutGrid(st,10)});
+
+/* ---------- boot ---------- */
+applyProto();resetSim();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCols();frame()});
+new MutationObserver(()=>{readCols();frame()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const ro=new ResizeObserver(resize);ro.observe(stage);
+setFocus(-1);sel=1;cards.forEach((c,k)=>c.classList.toggle('on',k==sel));renderSide();
+if(!playing)for(let k=0;k<500;k++)step(.05);
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;WALL=now/1000;
+ if(playing&&!document.hidden){const n=speed;for(let k=0;k<n;k++)step(dt)}
+ const e=1-Math.pow(.002,dt);cam.x+=(camT.x-cam.x)*e;cam.y+=(camT.y-cam.y)*e;cam.s+=(camT.s-cam.s)*e;
+ frame();acc+=dt;if(acc>.25){acc=0;paintCards();paintSide()}
+ requestAnimationFrame(loop)}
+resize();paintCards();paintSide();requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
