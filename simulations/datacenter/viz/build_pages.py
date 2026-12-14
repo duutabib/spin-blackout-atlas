@@ -28,9 +28,12 @@ HEAD = """<!doctype html>
 def build(src: str, dst: str) -> None:
     text = (HERE / src).read_text(encoding="utf-8")
     text = text.replace(REPORT_URL, "index.html").replace(LIVE_URL, "live.html")
-    # Everything up to the first <style> block belongs in <head>; the rest is body.
-    cut = text.index("</style>") + len("</style>")
-    page = HEAD + text[:cut] + "\n</head>\n<body>\n" + text[cut:] + "\n</body>\n</html>\n"
+    if text.lstrip().lower().startswith("<!doctype"):
+        page = text  # already a complete document
+    else:
+        # Everything up to the first <style> block belongs in <head>; the rest is body.
+        cut = text.index("</style>") + len("</style>")
+        page = HEAD + text[:cut] + "\n</head>\n<body>\n" + text[cut:] + "\n</body>\n</html>\n"
     (DOCS / dst).write_text(page, encoding="utf-8")
     print(f"wrote {DOCS / dst}")
 

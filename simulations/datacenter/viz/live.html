@@ -1,134 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <title>Blackout Atlas Live</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A live simulation comparing four replication protocols (Raft, Multi-Paxos, SynodEnergy and SynodEnergy with a leader) at four identical datacenter sites riding out the same power cuts. Three headline figures sit above an isometric scene and a service timeline; levers change the site, outages, battery, workload and storage rule. A short walkthrough below explains the research project behind it.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a live exhibit for a policy room, calm and exact
-   IDEA one storm, four identical sites, four protocols: the only difference between plinths is the protocol, so every gap you see is the protocol's doing
-   PICTURE isometric scene (substation, shared feeders, four plinths) above a service timeline; levers and a four-row scoreboard beside it
-   COLOUR one colour per power source, used everywhere (green mains, orange generator, gold battery, slate off); one colour per protocol (plinth stripe, messages, timeline row); claret only for conflicts
-   TYPE Libre Caslon Text for the title, Inter for everything else
-   LAYOUT laptop: title row; stage + timeline left, 370px panel right (verdict, scoreboard, levers, log); phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#f6f7f7,#0a0f12);--ground:light-dark(#e9edee,#0e1519);--panel:light-dark(#ffffff,#131c21);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5b646b,#93a1a6);--rule:light-dark(#d8dee1,#243239);--teal:light-dark(#0b6a70,#4fd1c5);
---hi:light-dark(#1d9a5c,#3fd08a);--gen:light-dark(#c2410c,#ff8a4c);--lo:light-dark(#b38600,#f2c94c);--off:light-dark(#7a858c,#56636a);--bad:light-dark(#b3261e,#ff6b5e);--disk:light-dark(#3b4048,#f4f7f8);
---pTop:light-dark(#ffffff,#1d282e);--pL:light-dark(#dde3e6,#151e23);--pR:light-dark(#c6cfd4,#10171b);--rL:light-dark(#3a444b,#4a5760);--rR:light-dark(#283036,#36414a);--slot:light-dark(#56626b,#66747d);--g1:light-dark(#f4f6f6,#121b20);--g2:light-dark(#dfe5e7,#080c0e);
---c-raft:light-dark(#7c4ddb,#a98bff);--c-paxos:light-dark(#c2387f,#ff7ab8);--c-synod:light-dark(#0b6a70,#4fd1c5);--c-synod-leader:light-dark(#0a6fc2,#5cb8ff)}
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf8fc,#131316);--panel:light-dark(#ffffff,#1b1b1e);--well:light-dark(#f6f2f7,#232327);--ink:light-dark(#1b1b1e,#e4e1e6);--mut:light-dark(#4f5261,#b4b7c8);--rule:light-dark(#d9dbe6,#3a3c48);--teal:light-dark(#004ac6,#b4c5ff);
+--hi:light-dark(#16a34a,#4ade80);--gen:light-dark(#ea580c,#fb923c);--lo:light-dark(#ca8a04,#facc15);--off:light-dark(#8a8d99,#5b5e6b);--bad:light-dark(#dc2626,#f87171);--disk:light-dark(#3b4048,#f4f7f8);
+--pTop:light-dark(#ffffff,#26262b);--pL:light-dark(#e4e1e6,#1d1d21);--pR:light-dark(#cfccd3,#17171a);--rL:light-dark(#3f3f46,#4a4a54);--rR:light-dark(#27272a,#35353d);--slot:light-dark(#52525b,#6b6b76);--g1:light-dark(#f6f2f7,#1f1f23);--g2:light-dark(#e8e4ea,#0e0e11);
+--c-raft:light-dark(#7c3aed,#a78bfa);--c-paxos:light-dark(#db2777,#f472b6);--c-synod:light-dark(#0f766e,#2dd4bf);--c-synod-leader:light-dark(#2563eb,#60a5fa)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
-.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding-left:max(2vw,16px,env(safe-area-inset-left,0px));padding-right:max(2vw,16px,env(safe-area-inset-right,0px))}
-.top{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:12px 0 10px}
-h1{font:400 clamp(24px,2.3vw,32px)/1.1 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0}
-.top p{margin:2px 0 0;color:var(--mut);font-size:14px;max-width:62ch}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1280px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left,0px)) 48px;display:flex;flex-direction:column;gap:24px}
+h1,h2,h3{font-family:"Libre Baskerville",Georgia,serif;font-weight:700;margin:0;line-height:1.2}
+h1{font-size:clamp(28px,3.2vw,38px);letter-spacing:-.02em}
+h2{font-size:20px}
+h3{font-size:16px;margin-bottom:6px}
+.num,.mono{font-family:"Spline Sans Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:flex-start}
+.lead{max-width:72ch;margin:10px 0 0;font-size:17px}
 .ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.seg{display:flex;flex-wrap:wrap;gap:3px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:9px;padding:3px}
-button{font:500 13px Inter,sans-serif;min-height:36px;padding:5px 11px;border-radius:7px;border:0;background:transparent;color:var(--ink);cursor:pointer}
-button:hover:not(:disabled){background:color-mix(in srgb,var(--teal) 10%,transparent)}
-button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
-button[aria-pressed=true]:hover{background:var(--ink)}
-button:disabled{cursor:default;opacity:.45}
-button:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:3px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:3px}
+button{font:700 14px "PT Sans",sans-serif;min-height:40px;padding:6px 14px;border-radius:6px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button{min-height:34px;padding:4px 10px;font-weight:400;font-size:14px}
+button:hover:not(:disabled){background:var(--well)}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .solo{border:1px solid var(--rule);background:var(--panel)}
-.cut{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--rule))}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;min-height:0;padding-bottom:14px}
-.left{display:flex;flex-direction:column;gap:12px;min-height:0}
-.stage{position:relative;flex:1;border-radius:14px;overflow:hidden;border:1px solid var(--rule);background:var(--ground);min-height:420px;touch-action:manipulation}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
-.card{position:absolute;width:228px;padding:9px 12px 9px 13px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--rule);border-left:4px solid var(--cc);border-radius:10px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.card.on{box-shadow:0 0 0 1px var(--cc)}
-.card>b{display:flex;align-items:center;font-size:14px}
-.card .md{font-size:12px;color:var(--mut)}
-.card .st{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:3px}
-.card .st i{width:9px;height:9px;border-radius:50%;flex:none}
-.card .ct{display:flex;justify-content:space-between;gap:6px;margin-top:4px;font-size:12px;color:var(--mut)}
-.card .ct b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
-.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;flex:none;background:var(--cc)}
-.c0{top:12px;left:12px}.c1{top:12px;right:12px}.c2{bottom:54px;left:12px}.c3{bottom:54px;right:12px}
-.chip{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;background:var(--panel);border:1px solid var(--rule);font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.chip i{width:10px;height:10px;border-radius:50%}
-.chip span+span{color:var(--mut);font-weight:500}
-.legend{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--rule);border-radius:20px;padding:6px 14px;width:max-content;max-width:calc(100% - 24px)}
+.cut{color:var(--bad);border-color:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:20px 24px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.kpi{display:flex;flex-direction:column;gap:4px}
+.kpi.hero{border:2px solid var(--c-synod-leader)}
+.kpi .top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--mut)}
+.kpi.hero .top{color:var(--c-synod-leader)}
+.kpi .big{font:700 30px/1.15 "Spline Sans Mono",monospace;letter-spacing:-.02em}
+.kpi p{margin:0;font-size:14px;color:var(--mut)}
+.stage{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px}
+.panelhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:var(--well);border:1px solid var(--rule);font-size:13px}
+.pill i,.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.scene{position:relative;background:var(--well);border-radius:8px;aspect-ratio:5/4;overflow:hidden;touch-action:manipulation}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.back{position:absolute;top:8px;left:8px;min-height:32px;padding:4px 10px;font-size:13px}
+.status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.status div{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;background:var(--well);font-size:13px;cursor:pointer}
+.status div.on{box-shadow:inset 0 0 0 1.5px var(--cc)}
+.status b{display:inline-flex;align-items:center;gap:6px}
+.status span.st{display:inline-flex;align-items:center;gap:6px;color:var(--mut);text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.back{position:absolute;top:54px;left:50%;transform:translateX(-50%)}
-.box{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
-.box h2{font:600 14px Inter,sans-serif;margin:0 0 6px}
-.tlbox canvas{display:block;width:100%;height:150px}
-.tlbox .how{font-size:12.5px;color:var(--mut);margin:8px 0 0}
-.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
-.verdict{font-size:14.5px;line-height:1.5;margin:0 0 10px}
-.verdict b{font-weight:600}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:right;vertical-align:top}
-th:first-child,td:first-child{text-align:left}
-th{font-weight:500;color:var(--mut);font-size:11.5px;line-height:1.25;vertical-align:bottom}
-td{font-variant-numeric:tabular-nums;white-space:nowrap}
-td small{display:block;font-size:11px;color:var(--mut);font-weight:400;white-space:normal}
-td.nm{white-space:normal}
-td.nm b{display:flex;align-items:center;font-weight:600}
-tr.me td{background:color-mix(in srgb,var(--cc) 10%,transparent)}
-.bad{color:var(--bad)}
-.lev{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 8px;align-items:center;margin:5px 0}
-.lev>span{font-size:12.5px;color:var(--mut)}
-.lev .seg{padding:2px}
-.lev button{min-height:30px;padding:3px 8px;font-size:12px}
-.hint{font-size:12px;color:var(--mut);margin:6px 0 0}
-.log{list-style:none;margin:0;padding:0;font-size:12.5px}
-.log li{padding:5px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:6px}
-.log li>span:first-child{color:var(--mut);font-variant-numeric:tabular-nums}
-.note{font-size:12px;color:var(--mut);margin:0}
+.sub{font-size:14px;color:var(--mut);margin:2px 0 0}
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{padding:8px 10px;border-radius:8px}
+.row.me{background:var(--well);box-shadow:inset 0 0 0 1.5px var(--cc)}
+.rh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-bottom:5px}
+.rh>span:first-child{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.rh small{font-weight:400;font-size:13px;color:var(--mut)}
+.rh .nums{display:flex;gap:14px;font-size:13px;color:var(--mut)}
+.rh .nums b{color:var(--ink);font-weight:700}
+.row canvas{display:block;width:100%;height:24px}
+.row.grid canvas{height:16px}
+.colhead{display:flex;justify-content:flex-end;gap:14px;font-size:12px;color:var(--mut);padding:0 10px}
+.axis{display:block;width:100%;height:18px;margin-top:2px}
+.verdict{margin:14px 0 0;font-size:15px;padding:12px 14px;border-left:3px solid var(--c-synod-leader);background:var(--well);border-radius:0 8px 8px 0}
+.lower{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px}
+.levers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 18px}
+.lev{display:flex;flex-direction:column;gap:4px}
+.lev>span{font-size:13px;color:var(--mut);font-weight:700}
+.hint{font-size:13px;color:var(--mut);margin:12px 0 0}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{padding:6px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px}
+.log li>span:first-child{color:var(--mut)}
+.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--cc)}
+.walk{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-width:880px}
+.walk p{margin:0 0 10px}
+.steps{display:grid;gap:10px;margin:8px 0 0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;text-align:center}
+.tag.done{background:color-mix(in srgb,var(--hi) 18%,transparent);color:var(--ink)}
+.tag.wip{background:color-mix(in srgb,var(--lo) 25%,transparent);color:var(--ink)}
+.tag.next{background:var(--well);color:var(--mut)}
+.bars{display:grid;gap:6px;margin:10px 0}
+.bar{display:grid;grid-template-columns:170px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14px}
+.bar div{height:14px;border-radius:3px;background:var(--cc)}
+.bar span:last-child{text-align:right}
 a{color:var(--teal)}
-@media(max-width:1060px){html,body{height:auto}.app{height:auto}.main{grid-template-columns:minmax(0,1fr)}.stage{flex:none;height:66svh;min-height:480px}.side{overflow:visible}}
-@media(max-width:600px){.top p{font-size:13px}.chip{top:auto;bottom:64px;font-size:12px}.back{top:auto;bottom:104px}.stage{height:560px;min-height:0}.card{width:150px;padding:6px 8px 6px 9px}.card .md,.card .ct{display:none}.card>b{font-size:12.5px}.c2,.c3{bottom:108px}.legend{font-size:11px;gap:2px 10px}.lev{grid-template-columns:minmax(0,1fr)}}
+.foot{font-size:13px;color:var(--mut);margin:0}
+@media(max-width:980px){.stage,.lower{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.card{padding:16px}.rh .nums{gap:10px;font-size:12px}.steps li{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:110px minmax(0,1fr) 56px;font-size:13px}.status{grid-template-columns:minmax(0,1fr)}}
 </style>
-
-<div class="app">
-  <div class="top">
+</head>
+<body>
+<div class="wrap">
+  <header>
     <div>
       <h1>Blackout Atlas Live</h1>
-      <p>Four identical sites ride out the same grid failures. The only difference is the protocol keeping their copies in agreement, so every gap you see comes from the protocol.</p>
+      <p class="lead">I study what happens to replicated data when a datacenter loses power. Protocols like Raft and Multi-Paxos stay correct by writing every vote to disk before they reply. That's affordable on a campus with generators, but at a battery-powered edge site it is a real energy cost, and when the save hardware misbehaves it turns into a correctness problem. I designed <b>SynodEnergy</b>, a Paxos-style protocol that treats power (full, on battery, off) as part of its state and saves once, when power is about to run out, instead of on every request. I specified it in TLA+, model-checked its safety, and compared it with Raft and Multi-Paxos in a datacenter simulator over 640 runs. This page replays that comparison live: four identical sites, the same power cuts, one protocol each.</p>
     </div>
     <div class="ctrls">
-      <div class="seg" id="spdSeg"></div>
+      <div class="seg" id="spdSeg" role="group" aria-label="Speed"></div>
       <button class="solo" id="play">Pause</button>
       <button class="solo cut" id="cut">Cut the grid</button>
     </div>
-  </div>
-  <div class="main">
-    <div class="left">
-      <div class="stage" id="stage">
+  </header>
+
+  <section class="kpis" aria-label="Headline results for the current conditions">
+    <article class="card kpi hero"><div class="top"><span>Runs longer on backup</span><span class="num" id="k1s"></span></div><div class="big" id="k1"></div><p id="k1p"></p></article>
+    <article class="card kpi"><div class="top"><span>Energy per request</span><span class="num" id="k2s"></span></div><div class="big" id="k2"></div><p id="k2p"></p></article>
+    <article class="card kpi"><div class="top"><span>Conflicting decisions</span><span class="num" id="k3s"></span></div><div class="big" id="k3"></div><p id="k3p"></p></article>
+  </section>
+
+  <main class="stage">
+    <section class="card">
+      <div class="panelhead"><h2>Live sites</h2><span class="pill mono" id="chip" role="status"><i></i><span></span></span></div>
+      <div class="scene" id="scene">
         <canvas id="cv" role="img" aria-label="Isometric scene: a substation feeds four identical datacenter plinths, one per protocol, each with three racks, a battery cabinet and, on the campus setting, a generator"></canvas>
-        <div id="cards"></div>
-        <div class="chip" id="chip"><i></i><span></span><span></span></div>
-        <button class="solo back" id="back" hidden>Show all four sites</button>
-        <div class="legend">
-          <span><i style="background:var(--hi)"></i>Mains</span><span><i style="background:var(--gen)"></i>Generator</span><span><i style="background:var(--lo)"></i>Battery</span><span><i style="background:var(--off)"></i>Off</span>
-          <span><i style="background:var(--disk);border-radius:50%"></i>Disk write</span><span><i style="border:2px solid var(--ink);border-radius:50%;background:transparent"></i>Saved at power loss</span><span><i style="background:var(--bad)"></i>Conflict</span>
-        </div>
+        <button class="solo back" id="back" hidden>All sites</button>
       </div>
-      <div class="box tlbox">
-        <h2>Service over time</h2>
-        <canvas id="tl" role="img" aria-label="Timeline: grid availability and, for each protocol, when its site was serving requests"></canvas>
-        <p class="how" id="how"></p>
-      </div>
+      <div class="status" id="status"></div>
+      <div class="legend"><span><i style="background:var(--hi)"></i>Mains</span><span><i style="background:var(--gen)"></i>Generator</span><span><i style="background:var(--lo)"></i>Battery</span><span><i style="background:var(--off)"></i>Off</span><span><i style="background:var(--disk);border-radius:50%"></i>Disk write</span><span><i style="border:2px solid var(--ink);border-radius:50%"></i>Saved at power loss</span><span><i style="background:var(--bad)"></i>Conflict</span></div>
+    </section>
+
+    <section class="card">
+      <div class="panelhead"><div><h2>Service over time</h2><p class="sub">Solid bar: serving requests. Faint: up but no majority. Empty: dark. Thin line underneath: power source.</p></div><span class="mono sub" id="clock"></span></div>
+      <div class="rows" id="rows"></div>
+      <canvas class="axis" id="axis" aria-hidden="true"></canvas>
+      <p class="verdict" id="verdict"></p>
+    </section>
+  </main>
+
+  <section class="lower">
+    <div class="card">
+      <h2>Conditions</h2>
+      <p class="sub" style="margin-bottom:12px">Each change starts a new run. Battery and fuel are how long a full charge or tank lasts for Raft writing every request; the others get the same battery and tank.</p>
+      <div class="levers" id="levers"></div>
+      <p class="hint" id="how"></p>
     </div>
-    <div class="side">
-      <div class="box">
-        <h2>What this run shows</h2>
-        <p class="verdict" id="verdict"></p>
-        <table id="board"><thead><tr><th>Protocol and storage rule it needs</th><th>Runs on backup</th><th>Uptime</th><th>Energy per request</th><th>Conflicts</th></tr></thead><tbody></tbody></table>
-        <p class="hint" id="boardNote"></p>
-      </div>
-      <div class="box">
-        <h2>Conditions</h2>
-        <div id="levers"></div>
-        <p class="hint">A change starts a new run. Battery and fuel are how long a full charge or tank lasts for Raft writing to disk on every request. Other protocols get the same battery and tank.</p>
-      </div>
-      <div class="box"><h2>What just happened</h2><ul class="log" id="log"></ul></div>
-      <p class="note">Energy per request, storage rules and conflict odds come from the 640-run simulation (nominal energy: 5 mJ per disk write, 0.2 mJ per message). Battery, fuel and outages are scaled so a second here is a minute, and messages are slowed so you can see them. <a href="https://claude.ai/artifact/Ffe4EqJ8eHGfHDgLAHPytK">Full measured results</a></p>
+    <div class="card"><h2>What just happened</h2><ul class="log" id="log" style="margin-top:8px"></ul></div>
+  </section>
+
+  <section class="card walk" aria-labelledby="walkh">
+    <h2 id="walkh">A walkthrough of the project</h2>
+
+    <div>
+      <h3>The question</h3>
+      <p>When a server loses power mid-protocol it can come back having forgotten what it voted for. In consensus, a forgotten vote is how two different values get decided for the same slot. Every mainstream protocol avoids this the same way: persist before you reply. My question is whether you can move that cost to the one moment it matters, the power failure itself, using storage that can finish a write on its residual energy, and still prove the protocol safe. And if you can, does it buy anything you could measure, like longer runtime on a battery?</p>
     </div>
-  </div>
+
+    <div>
+      <h3>Where each piece stands</h3>
+      <ul class="steps">
+        <li><span class="tag done">Done</span><span><b>TLA+ specification.</b> Nodes have an energy level (high, low, off), can lose volatile state, and save to power-loss-protected storage that can also fail or tear. With leader election added, all six safety invariants hold over 615,556 distinct states (3 nodes, 2 values).</span></li>
+        <li><span class="tag wip">In progress</span><span><b>Liveness.</b> I'm adding the eventual-stability (GST) assumption so I can state termination honestly: if the power eventually stops failing, it decides. A full liveness check takes about two hours, so I'm finishing the spec changes first.</span></li>
+        <li><span class="tag done">Done</span><span><b>Datacenter simulator.</b> A discrete-event simulator in Python: utility grid, generator, rack batteries, boot times, network delay, disk latency, torn writes. 4 site profiles × 4 protocols × 4 storage rules × 10 seeds, one simulated hour each, 640 runs. Sample traces are checked against the TLA+ spec with TLC, so the simulator can't quietly drift from what I proved.</span></li>
+        <li><span class="tag next">Next</span><span><b>Rust implementation.</b> Planned to grow directly out of the spec: first a state explorer that reproduces TLC's counts, then real checksummed storage with fault injection, then nodes as separate processes.</span></li>
+      </ul>
+    </div>
+
+    <div>
+      <h3>What the results say</h3>
+      <p>Runs (out of 160 per protocol, all sites and storage rules) where a request was decided two different ways:</p>
+      <div class="bars" id="unsafeBars"></div>
+      <p>The honest reading: <b>if the save-at-power-loss hardware always works, every protocol is safe</b> (0 of 160 runs), and Raft is about as cheap as SynodEnergy. The difference is what happens when it doesn't. When 1 save in 10 fails, or there is no such hardware, Raft and Multi-Paxos only stay safe by going back to writing every request, which roughly doubles their energy per request at an edge site (27.8 and 31.7 mJ against 13.5). SynodEnergy with a leader stays safe without that. Plain SynodEnergy, without a leader, is cheaper still but not safe enough, which is why the leader matters.</p>
+    </div>
+
+    <div>
+      <h3>What I'm not claiming yet</h3>
+      <p>The energy figures are nominal (5 mJ per disk write, 0.2 mJ per message), good for comparing protocols but not watts on a meter. Failure rates are set far above any real site so an hour of simulation sees many outages. The runtime gain on this page depends on how much of a rack's power goes to replication, which is a lever here, not a measurement. And I haven't yet compared against group commit, where production Raft batches many requests into one disk write; that is the strongest baseline and the first one I'd add.</p>
+    </div>
+
+    <div>
+      <h3>Where I'd value your input</h3>
+      <p>I'd like to measure real disk-write energy on edge-class hardware, run the Rust implementation against injected power faults, and extend the spec to message passing and multiple ballots. I'd especially welcome a view on whether the batteries-and-edge framing is the right venue for this, or whether the stronger contribution is the verification method: a spec, a simulator checked against it, and an implementation grown from both.</p>
+    </div>
+
+    <p class="foot">Measured results for all 640 runs: <a href="https://claude.ai/artifact/Ffe4EqJ8eHGfHDgLAHPytK">Blackout Atlas</a>. In this live view a second is a minute, messages are slowed so you can see them, and conflict odds are scaled up so they show within minutes; the scoreboard figures come from the measured runs.</p>
+  </section>
 </div>
 
 <script>
@@ -254,6 +309,7 @@ function step(dt){T+=dt;
  if(T-G.last>=.5){G.last=T;G.hist.push({t:T,up:G.up});if(G.hist.length>220)G.hist.shift();
   PL.forEach(k=>{k.hist.push({t:T,src:k.src,sv:k.serving?2:k.upN?1:0,c:k.conf>T-.5});if(k.hist.length>220)k.hist.shift()})}}
 
+
 /* ---------- colours (resolved for canvas) ---------- */
 const VARS={ink:'ink',mut:'mut',rule:'rule',panel:'panel',hi:'hi',gen:'gen',lo:'lo',off:'off',bad:'bad',disk:'disk',pTop:'pTop',pL:'pL',pR:'pR',rL:'rL',rR:'rR',slot:'slot',g1:'g1',g2:'g2',p0:'c-raft',p1:'c-paxos',p2:'c-synod',p3:'c-synod-leader'};
 let C={},GLOW={};
@@ -266,15 +322,14 @@ const srcCol=s=>s=='mains'?C.hi:s=='gen'?C.gen:s=='battery'?C.lo:C.off;
 const srcVar=s=>s=='mains'?'hi':s=='gen'?'gen':s=='battery'?'lo':'off';
 
 /* ---------- isometric camera ---------- */
-const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('scene');
 const C30=Math.cos(Math.PI/6);
 let W=0,H=0,dpr=1,cam={x:0,y:-2,s:16},camT={x:0,y:-2,s:16};
 const P=(x,y,z)=>[((x-y)*C30-cam.x)*cam.s+W/2,(((x+y)*.5-z)-cam.y)*cam.s+H/2];
-function target(){if(focus<0){const s=Math.min(W/46,(H-70)/30);camT={x:0,y:-1.6,s}}
- else{const[cx,cy]=POS[focus];camT={x:(cx-cy)*C30,y:(cx+cy)*.5-1.6,s:Math.min(W/19,(H-60)/14.5)}}}
+function target(){if(focus<0){const s=Math.min(W/34,H/27);camT={x:0,y:-1.2,s}}
+ else{const[cx,cy]=POS[focus];camT={x:(cx-cy)*C30,y:(cx+cy)*.5-1.6,s:Math.min(W/13,H/11)}}}
 function resize(){dpr=Math.min(2,window.devicePixelRatio||1);const r=stage.getBoundingClientRect();W=r.width;H=r.height;
- cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);target();cam={...camT};
- const t=tl.getBoundingClientRect();TW=t.width;TH=t.height;tl.width=Math.round(TW*dpr);tl.height=Math.round(TH*dpr);frame();drawTL()}
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);target();cam={...camT};frame();if(typeof drawTL=='function')drawTL()}
 function poly(pts,fill,stroke){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
  if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 function box(x,y,z,w,d,h,top,l,r){
@@ -371,50 +426,7 @@ function frame(){if(!W||!C.ink)return;ctx.setTransform(dpr,0,0,dpr,0,0);
  PL.forEach(k=>k.nodes.forEach((n,i)=>{if(T>=n.bt||!n.badge)return;const[x,y]=nodeW(k,i),p=P(x,y,k.p!='synod'&&k.leader==i?4.9:4.1),tw=ctx.measureText(n.badge).width+14;
   ctx.globalAlpha=Math.min(1,(n.bt-T)*2);poly([[p[0]-tw/2,p[1]-10],[p[0]+tw/2,p[1]-10],[p[0]+tw/2,p[1]+10],[p[0]-tw/2,p[1]+10]],C.panel,C[n.bc]);
   ctx.fillStyle=C[n.bc];ctx.fillText(n.badge,p[0],p[1]+.5);ctx.globalAlpha=1}));
- if(focus<0)leaders()}
-const CARDPT=[[-5,5,'br'],[-5,-5,'bl'],[5,5,'tr'],[5,-5,'tl']];
-function leaders(){cards.forEach((c,i)=>{const k=PL[i],cp=CARDPT[i],tp=P(k.cx+cp[0],k.cy+cp[1],0);
- const r={l:c.offsetLeft,t:c.offsetTop,w:c.offsetWidth,h:c.offsetHeight},a=[cp[2][1]=='r'?r.l+r.w:r.l,cp[2][0]=='b'?r.t+r.h:r.t];
- ctx.setLineDash([2,4]);line(a,tp,alpha(C.mut,.7),1);ctx.setLineDash([]);dot(tp,3,C.mut)})}
-
-/* ---------- service timeline ---------- */
-const tl=$('tl'),tx=tl.getContext('2d');let TW=0,TH=0;
-function drawTL(){if(!TW||!C.ink)return;tx.setTransform(dpr,0,0,dpr,0,0);tx.clearRect(0,0,TW,TH);
- const narrow=TW<520,LW=narrow?92:156,x0=LW,x1=TW-6,win=90,t1=Math.max(T,win),t0=t1-win,X=t=>x0+(Math.max(t0,Math.min(t1,t))-t0)/win*(x1-x0);
- const rows=5,rh=(TH-20)/rows;tx.font=(narrow?'500 11px':'500 12px')+' Inter, sans-serif';tx.textBaseline='middle';tx.textAlign='left';
- const label=(txt,y,c)=>{tx.fillStyle=c;tx.fillText(txt,0,y)};
- label('Grid',rh*.5,C.ink);
- G.hist.forEach((s,j)=>{const nx=j+1<G.hist.length?G.hist[j+1].t:T;if(nx<t0)return;
-  if(s.up){tx.fillStyle=alpha(C.hi,.85);tx.fillRect(X(s.t),rh*.3,X(nx)-X(s.t)+.6,rh*.4)}
-  else{tx.fillStyle=alpha(C.off,.35);tx.fillRect(X(s.t),rh*.47,X(nx)-X(s.t)+.6,2)}});
- PL.forEach((k,r)=>{const y=rh*(r+1),pc=C['p'+r];
-  tx.fillStyle=pc;tx.beginPath();tx.arc(5,y+rh*.42,4,0,7);tx.fill();
-  tx.fillStyle=C.ink;tx.fillText(narrow?k.name.replace('SynodEnergy','Synod').replace('Multi-',''):k.name,14,y+rh*.42);
-  k.hist.forEach((s,j)=>{const nx=j+1<k.hist.length?k.hist[j+1].t:T;if(nx<t0)return;const a=X(s.t),w=X(nx)-a+.6;
-   if(s.sv){tx.fillStyle=s.sv==2?pc:alpha(pc,.25);tx.fillRect(a,y+rh*.12,w,rh*.56)}
-   tx.fillStyle=srcCol(s.src);tx.fillRect(a,y+rh*.74,w,3);
-   if(s.c){tx.fillStyle=C.bad;tx.beginPath();tx.moveTo(a-5,y+rh*.02);tx.lineTo(a+5,y+rh*.02);tx.lineTo(a,y+rh*.42);tx.closePath();tx.fill()}})});
- tx.strokeStyle=C.rule;tx.lineWidth=1;tx.fillStyle=C.mut;tx.textAlign='center';tx.font='500 11px Inter, sans-serif';
- for(let t=Math.ceil(t0/15)*15;t<=t1;t+=15){const x=X(t);tx.beginPath();tx.moveTo(x,0);tx.lineTo(x,TH-16);tx.stroke();tx.fillText(t+' min',Math.min(Math.max(x,x0+18),x1-18),TH-7)}
- const nx=X(T);tx.strokeStyle=C.ink;tx.beginPath();tx.moveTo(nx,0);tx.lineTo(nx,TH-16);tx.stroke()}
-
-/* ---------- HTML around the canvas ---------- */
-$('cards').innerHTML=PROTOS.map(([p,n],i)=>`<div class="card c${i}" data-i="${i}" role="button" tabindex="0" style="--cc:var(--c-${p})"><b><span class="pdot"></span>${esc(n)}</b><div class="md"></div><div class="st"><i></i><span></span></div><div class="ct"><span><b>100%</b> uptime</span><span><b>0</b> conflicts</span></div></div>`).join('');
-const cards=[...document.querySelectorAll('.card')];
-cards.forEach(c=>{const go=()=>setFocus(+c.dataset.i);c.onclick=go;c.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}}});
-function setFocus(i){focus=i;if(i>=0)sel=i;target();$('back').hidden=focus<0;cards.forEach((c,j)=>{c.classList.toggle('on',j==sel);c.hidden=focus>=0&&j!=focus})}
-$('back').onclick=()=>setFocus(-1);
-cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),ix=(e.clientX-r.left-W/2)/cam.s+cam.x,iy=(e.clientY-r.top-H/2)/cam.s+cam.y,
- a=ix/C30,b=2*iy,x=(a+b)/2,y=(b-a)/2,hit=POS.findIndex(([cx,cy])=>Math.abs(x-cx)<5&&Math.abs(y-cy)<5);setFocus(hit==focus?-1:hit)});
-function statusOf(k){const live=k.nodes.filter(n=>n.e=='up'),b=live.length?Math.round(live.reduce((a,n)=>a+n.b,0)/live.length*100):0;
- const pw=k.src=='mains'?'Mains':k.src=='gen'?'Generator, fuel '+Math.round(k.gen.fuel*100)+'%':k.src=='battery'?'Battery, '+b+'% left':'Dark, batteries empty';
- const sv=k.serving?'':k.p=='synod'&&k.stall?' · split vote':k.src!='dark'?(k.nodes.some(n=>n.e=='boot')?' · booting':' · no majority'):'';return pw+sv}
-const uptime=k=>T>0?k.upT/T:1;
-function paintCards(){cards.forEach((c,i)=>{const k=PL[i],sp=c.querySelectorAll('.ct b');
- c.querySelector('.md').textContent=MODE[k.M.m];c.querySelector('.st i').style.background='var(--'+srcVar(k.src)+')';
- c.querySelector('.st span').textContent=statusOf(k);sp[0].textContent=pct(uptime(k));sp[1].textContent=k.bad;sp[1].className=k.bad?'bad':''})}
-function paintChip(){const c=$('chip'),sp=c.querySelectorAll('span');c.querySelector('i').style.background=G.up?'var(--hi)':'var(--off)';
- sp[0].textContent=G.up?'Grid up':'Grid down for '+Math.floor(T-G.downAt)+' min';sp[1].textContent='t = '+Math.floor(T)+' min'}
+ }
 
 function verdict(){const M=PL.map(k=>k.M),me=M[3],what=SITE().gen?'battery and fuel':'battery';
  if(E.store=='sync')return`Everyone writes to disk on every request. That is today's safe but costly default, so all four pay about the same. Set the storage rule to <b>Cheapest safe</b> to see what each protocol can safely skip.`;
@@ -424,41 +436,92 @@ function verdict(){const M=PL.map(k=>k.M),me=M[3],what=SITE().gen?'battery and f
  const gain=me.backup/best.backup-1,nm=PROTOS[best.i][1];
  if(gain<.03)return`Here ${nm} is just as efficient (${best.mJ.toFixed(1)} vs ${me.mJ.toFixed(1)} mJ per request). ${E.save=='plp'?'When emergency saves always work, today’s protocols can safely skip disk writes too. SynodEnergy + leader pulls ahead when those saves can fail: try <b>Fails 1 in 10</b>.':'Generators keep these racks powered through most failures, so skipping disk writes was already safe for '+nm+' and the energy gap is small. The difference shows at edge sites.'}`;
  return`On the same ${what}, SynodEnergy + leader keeps the racks running <b>${pct(gain)} longer</b> than ${nm}, the best of today’s protocols here: ${mins(me.backup)} against ${mins(best.backup)}. To stay safe, ${nm} needs a ${MODE[best.m].toLowerCase()} rule (${best.mJ.toFixed(1)} mJ per request). SynodEnergy + leader stays safe with ${MODE[me.m].toLowerCase()} (${me.mJ.toFixed(1)} mJ).`}
-function paintBoard(){$('board').tBodies[0].innerHTML=PL.map(k=>{const M=k.M;
- return`<tr class="${k.k==sel?'me':''}" style="--cc:var(--c-${k.p})"><td class="nm"><b><span class="pdot"></span>${esc(k.name)}</b><small>${esc(MODE[M.m])}${M.noSafe?' <span class="bad">(no safe rule)</span>':''}</small></td>
- <td>${mins(M.backup)}</td><td>${pct(uptime(k))}</td><td>${M.mJ.toFixed(1)} mJ</td><td><span class="${k.bad?'bad':''}">${k.bad}</span><small class="${M.unsafe?'bad':''}">${M.unsafe} of 10</small></td></tr>`}).join('')}
-function paintLog(){$('log').innerHTML=LOG.map(l=>`<li><span>${Math.floor(l.t)} min</span><span>${l.k?`<b style="--cc:var(--c-${l.k.p})"><span class="pdot"></span>${esc(l.k.name)}</b> `:''}<span style="color:var(--${l.c=='ink'?'ink':l.c=='hi'?'ink':l.c})">${esc(l.txt)}</span></span></li>`).join('')}
-function renderStatic(){$('verdict').innerHTML=verdict();
- $('boardNote').textContent='Runs on backup: minutes a full '+(SITE().gen?'battery plus a full tank':'battery')+' lasts at this workload. Uptime: share of time the site could commit requests. Conflicts: in this run, and below it, runs out of 10 (one simulated hour each) that decided a request two ways.';
- $('how').textContent=SITE().gen?'Power switches on its own, never because of the protocol: grid fails → batteries take over at once → generators start after about a minute and run until the grid returns or the fuel runs out → grid steady → back to mains. The protocol sets how much energy each request costs, so it sets how long the fuel and batteries last. Bars: protocol colour = serving, faint = up but no majority, empty = dark. Thin line underneath = power source. Red marks = conflicts.'
-  :'Power switches on its own, never because of the protocol: grid fails → batteries take over at once → no generator, so the racks run until the batteries are empty → grid returns → racks boot and rejoin. The protocol sets how much energy each request costs, so it sets how long the batteries last. Bars: protocol colour = serving, faint = up but no majority, empty = dark. Thin line underneath = power source. Red marks = conflicts.';
- paintBoard()}
+/* ---------- service timeline: one small canvas per row ---------- */
+$('rows').innerHTML=`<div class="row grid"><div class="rh"><span>Mains grid</span><span class="nums" id="outs"></span></div><canvas id="tl-g"></canvas></div>
+<div class="colhead"><span>energy / request</span><span>backup lasts</span><span>uptime</span></div>`+
+ [3,0,1,2].map(i=>{const[p,n]=PROTOS[i];return`<div class="row" id="row${i}" style="--cc:var(--c-${p})"><div class="rh"><span><span class="dot" style="background:var(--cc)"></span>${esc(n)} <small></small></span><span class="nums mono"><b></b><b></b><b></b></span></div><canvas id="tl${i}"></canvas></div>`}).join('');
+const WIN=60;
+function sizeCv(c){const r=c.getBoundingClientRect(),w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);if(c.width!=w||c.height!=h){c.width=w;c.height=h}const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,r.width,r.height);return[x,r.width,r.height]}
+const span=()=>{const t1=Math.max(T,WIN);return[t1-WIN,t1]};
+function drawRow(c,hist,pc){const[x,w,h]=sizeCv(c),[t0,t1]=span(),X=t=>(Math.max(t0,Math.min(t1,t))-t0)/WIN*w;
+ x.fillStyle=C.g1;x.fillRect(0,0,w,h-4);
+ hist.forEach((s,j)=>{const nx=j+1<hist.length?hist[j+1].t:T;if(nx<t0)return;const a=X(s.t),bw=X(nx)-a+.6;
+  if(s.sv){x.fillStyle=s.sv==2?pc:alpha(pc,.25);x.fillRect(a,0,bw,h-5)}
+  x.fillStyle=srcCol(s.src);x.fillRect(a,h-3,bw,3);
+  if(s.c){x.fillStyle=C.bad;x.fillRect(a-1.5,0,3,h-5)}});
+ x.fillStyle=C.ink;x.fillRect(X(T)-1,0,2,h)}
+function drawGrid(c){const[x,w,h]=sizeCv(c),[t0,t1]=span(),X=t=>(Math.max(t0,Math.min(t1,t))-t0)/WIN*w;
+ x.fillStyle=C.g1;x.fillRect(0,0,w,h);
+ G.hist.forEach((s,j)=>{const nx=j+1<G.hist.length?G.hist[j+1].t:T;if(nx<t0||!s.up)return;x.fillStyle=C.hi;x.fillRect(X(s.t),0,X(nx)-X(s.t)+.6,h)});
+ x.fillStyle=C.ink;x.fillRect(X(T)-1,0,2,h)}
+function drawAxis(){const c=$('axis'),[x,w,h]=sizeCv(c),[t0,t1]=span();x.fillStyle=C.mut;x.font='500 11px "Spline Sans Mono", monospace';x.textBaseline='top';
+ for(let t=Math.ceil(t0/10)*10;t<=t1;t+=10){const px=(t-t0)/WIN*w;x.textAlign=px<20?'left':px>w-20?'right':'center';x.fillText(t+' min',px,3)}}
+function drawTL(){if(!C.ink)return;drawGrid($('tl-g'));PL.forEach(k=>drawRow($('tl'+k.k),k.hist,C['p'+k.k]));drawAxis()}
+
+/* ---------- status, figures, verdict ---------- */
+$('status').innerHTML=[3,0,1,2].map(i=>{const[p,n]=PROTOS[i];return`<div data-i="${i}" style="--cc:var(--c-${p})" role="button" tabindex="0"><b><span class="dot" style="background:var(--cc)"></span>${esc(n)}</b><span class="st"><span class="dot"></span><span></span></span></div>`}).join('');
+document.querySelectorAll('#status>div').forEach(d=>{const go=()=>setFocus(focus==+d.dataset.i?-1:+d.dataset.i);d.onclick=go;d.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}}});
+function setFocus(i){focus=i;if(i>=0)sel=i;target();$('back').hidden=focus<0;
+ document.querySelectorAll('#status>div').forEach(d=>d.classList.toggle('on',+d.dataset.i==sel));PL&&PL.forEach(k=>$('row'+k.k).classList.toggle('me',k.k==sel))}
+$('back').onclick=()=>setFocus(-1);
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),ix=(e.clientX-r.left-W/2)/cam.s+cam.x,iy=(e.clientY-r.top-H/2)/cam.s+cam.y,
+ a=ix/C30,b=2*iy,x=(a+b)/2,y=(b-a)/2,hit=POS.findIndex(([cx,cy])=>Math.abs(x-cx)<5&&Math.abs(y-cy)<5);setFocus(hit==focus?-1:hit)});
+const uptime=k=>T>0?k.upT/T:1;
+function shortStatus(k){if(k.src=='dark')return'Dark';if(!k.serving)return k.p=='synod'&&k.stall?'Split vote':k.nodes.some(n=>n.e=='boot')?'Booting':'No majority';
+ if(k.src=='battery'){const up=k.nodes.filter(n=>n.e=='up');return'Battery '+Math.round(up.reduce((a,n)=>a+n.b,0)/up.length*100)+'%'}
+ return k.src=='gen'?'Generator, fuel '+Math.round(k.gen.fuel*100)+'%':'Mains'}
+function paintLive(){
+ document.querySelectorAll('#status>div').forEach(d=>{const k=PL[+d.dataset.i],s=d.querySelector('.st');s.firstChild.style.background='var(--'+srcVar(k.src)+')';s.lastChild.textContent=shortStatus(k)+(k.bad?' · '+k.bad+' conflict'+(k.bad>1?'s':''):'')});
+ PL.forEach(k=>{const b=$('row'+k.k).querySelectorAll('.nums b');b[2].textContent=pct(uptime(k))});
+ const c=$('chip');c.querySelector('i').style.background=G.up?'var(--hi)':'var(--bad)';c.querySelector('span').textContent=(G.up?'Grid up':'Grid down '+Math.floor(T-G.downAt)+' min')+' · t = '+Math.floor(T)+' min';
+ $('clock').textContent='last '+WIN+' min';
+ $('outs').textContent=G.hist.length?G.hist.reduce((n,s,j)=>n+(j&&!s.up&&G.hist[j-1].up?1:0),G.hist[0]&&!G.hist[0].up?1:0)+' outages so far':'';
+ $('log').innerHTML=LOG.map(l=>`<li><span class="mono">${Math.floor(l.t)} min</span><span>${l.k?`<b style="--cc:var(--c-${l.k.p})"><span class="pdot"></span>${esc(l.k.name)}</b> `:''}<span style="color:var(--${l.c=='bad'?'bad':'ink'})">${esc(l.txt)}</span></span></li>`).join('');
+ cutB.textContent=G.up?'Cut the grid':'Restore the grid'}
+function paintStatic(){const M=PL.map(k=>k.M),me=M[3],cur=[0,1].map(i=>({i,...M[i]})),ok=cur.filter(c=>!c.noSafe).sort((a,b)=>b.backup-a.backup),best=ok[0]||cur.sort((a,b)=>b.backup-a.backup)[0],nm=PROTOS[best.i][1],gain=me.backup/best.backup-1;
+ $('k1').textContent=Math.abs(gain)<.03?'About the same':(gain>0?'+':'')+pct(gain);$('k1s').textContent=mins(me.backup)+' vs '+mins(best.backup);
+ $('k1p').textContent=Math.abs(gain)<.03?'SynodEnergy + leader and '+nm+' last about as long on the same '+(SITE().gen?'battery and fuel':'battery')+' here.':'SynodEnergy + leader against '+nm+', the longest-lasting of today’s protocols here, on the same '+(SITE().gen?'battery and fuel.':'battery.');
+ if(!ok.length){$('k1').textContent='Only safe option';$('k1s').textContent=mins(me.backup);$('k1p').textContent='Neither Raft nor Multi-Paxos had a storage rule that stayed safe in the measured runs under these conditions.'}
+ $('k2').textContent=me.mJ.toFixed(1)+' mJ';$('k2s').textContent='vs '+best.mJ.toFixed(1)+' mJ '+nm;
+ $('k2p').textContent='SynodEnergy + leader: '+MODE[me.m].toLowerCase()+'. '+nm+': '+MODE[best.m].toLowerCase()+'.';
+ const rs=get(pid(),'raft',E.save),ps=get(pid(),'paxos',E.save);
+ $('k3').textContent=me.unsafe+' of 10 runs';$('k3s').textContent='Raft '+rs.unsafe+' · Paxos '+ps.unsafe;
+ $('k3p').textContent='Measured, with '+MODE[E.save].toLowerCase()+'. Raft and Paxos figures are what they get if they skip per-request disk writes too.';
+ PL.forEach(k=>{const r=$('row'+k.k),b=r.querySelectorAll('.nums b');r.querySelector('small').textContent=MODE[k.M.m]+(k.M.noSafe?' (no safe rule here)':'');b[0].textContent=k.M.mJ.toFixed(1)+' mJ';b[1].textContent=mins(k.M.backup)});
+ $('verdict').innerHTML=verdict();
+ $('how').textContent=SITE().gen?'Power switches on its own, never because of the protocol: grid fails, batteries take over at once, generators start after about a minute and run until the grid returns or the fuel runs out, then the site moves back to mains. The protocol sets the energy per request, so it sets how long the fuel and batteries last.'
+  :'Power switches on its own, never because of the protocol: grid fails, batteries take over at once, and with no generator the racks run until the batteries are empty; when the grid returns they boot and rejoin. The protocol sets the energy per request, so it sets how long the batteries last.'}
+/* totals across all sites and storage rules, from the measured table */
+$('unsafeBars').innerHTML=[3,0,1,2].map(i=>{const[p,n]=PROTOS[i],u=RAW.filter(r=>r[1]==p).reduce((a,r)=>a+r[3],0);return`<div class="bar" style="--cc:var(--c-${p})"><span>${esc(n)}</span><div style="width:${Math.max(.8,u/160*100)}%"></div><span class="mono">${u} of 160</span></div>`}).join('');
 
 /* ---------- controls ---------- */
 function buildLevers(){$('levers').innerHTML=LEVERS.map(L=>`<div class="lev" data-k="${L.k}"><span id="lv-${L.k}">${esc(L.l)}</span><div class="seg" role="group" aria-labelledby="lv-${L.k}">${L.o.map(([v,t])=>`<button data-v="${v}">${esc(t)}</button>`).join('')}</div></div>`).join('');
  document.querySelectorAll('.lev').forEach(el=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>{E[el.dataset.k]=b.dataset.v;newRun()}));syncLevers()}
 function syncLevers(){document.querySelectorAll('.lev').forEach(el=>{const L=LEVERS.find(x=>x.k==el.dataset.k),on=!L.on||L.on();
  el.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v==E[L.k]));b.disabled=!on});el.title=on?'':L.k=='fuel'?'Edge cabinets have no generator':'Torn-write variants were measured for the edge site only'})}
-function newRun(){syncLevers();resetSim();renderStatic();paintAll()}
-$('spdSeg').innerHTML=[[1,'1×'],[2,'2×'],[4,'4×']].map(([v,t])=>`<button data-v="${v}" aria-pressed="${v==speed}">${t}</button>`).join('');
+function newRun(){syncLevers();resetSim();paintStatic();paintLive();setFocus(focus);drawTL()}
+$('spdSeg').innerHTML=[[1,'1×'],[2,'2×'],[4,'4×']].map(([v,t])=>`<button class="mono" data-v="${v}" aria-pressed="${v==speed}">${t}</button>`).join('');
 $('spdSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;$('spdSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
 const pb=$('play');const setPlay=v=>{playing=v;pb.textContent=v?'Pause':'Play'};setPlay(playing);pb.onclick=()=>setPlay(!playing);
 const cutB=$('cut');cutB.onclick=()=>{if(G.up)outage(+E.out);else G.end=T};
-function paintAll(){paintCards();paintChip();paintBoard();paintLog();cutB.textContent=G.up?'Cut the grid':'Restore the grid'}
 
 /* ---------- boot ---------- */
-readCols();buildLevers();resetSim();renderStatic();
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCols();frame();drawTL()});
-new MutationObserver(()=>{readCols();frame();drawTL()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-new ResizeObserver(resize).observe(stage);new ResizeObserver(resize).observe(tl);
+readCols();buildLevers();resetSim();paintStatic();
+const redraw=()=>{readCols();frame();drawTL()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+const themeObs=new MutationObserver(redraw);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const sceneObs=new ResizeObserver(resize);sceneObs.observe(stage);
 setFocus(-1);
 if(!playing)for(let j=0;j<900;j++)step(.05);
 let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;WALL=now/1000;
  if(playing&&!document.hidden){let left=dt*speed;while(left>1e-9){const h=Math.min(.05,left);step(h);left-=h}}
  const e=1-Math.pow(.002,dt);cam.x+=(camT.x-cam.x)*e;cam.y+=(camT.y-cam.y)*e;cam.s+=(camT.s-cam.s)*e;
- frame();acc+=dt;if(acc>.25){acc=0;paintAll();drawTL()}
+ frame();acc+=dt;if(acc>.2){acc=0;paintLive();drawTL()}
  requestAnimationFrame(loop)}
-resize();paintAll();requestAnimationFrame(loop);
+resize();paintLive();drawTL();requestAnimationFrame(loop);
+
 }
 </script>
+</body>
+</html>
