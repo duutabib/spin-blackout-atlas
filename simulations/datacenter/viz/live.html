@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Blackout Atlas Live</title>
-<meta name="claude:search" content="A live simulation comparing four replication protocols (Raft, Multi-Paxos, SynodEnergy and SynodEnergy with a leader) at four identical datacenter sites riding out the same power cuts. Three headline figures sit above an isometric scene and a service timeline; levers change the site, outages, battery, workload and storage rule. A short walkthrough below explains the research project behind it.">
+<meta name="claude:search" content="A live simulation comparing four replication protocols (Raft, Multi-Paxos, SynodEnergy and SynodEnergy with a leader) at four identical datacenter sites riding out the same power cuts. Three headline figures sit above an isometric scene and a service timeline; levers change the site, outages, battery, workload and storage rule.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -43,34 +43,34 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .kpi.hero .top{color:var(--c-synod-leader)}
 .kpi .big{font:700 30px/1.15 "Spline Sans Mono",monospace;letter-spacing:-.02em}
 .kpi p{margin:0;font-size:14px;color:var(--mut)}
-.stage{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px}
+.stage{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start}
 .panelhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
 .pill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:var(--well);border:1px solid var(--rule);font-size:13px}
 .pill i,.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
-.scene{position:relative;background:var(--well);border-radius:8px;aspect-ratio:5/4;overflow:hidden;touch-action:manipulation}
+.scene{position:relative;background:var(--well);border-radius:8px;aspect-ratio:16/11;overflow:hidden;touch-action:manipulation}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 .back{position:absolute;top:8px;left:8px;min-height:32px;padding:4px 10px;font-size:13px}
-.status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
-.status div{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;background:var(--well);font-size:13px;cursor:pointer}
+.status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.status div{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:6px 10px;border-radius:6px;background:var(--well);font-size:13px;cursor:pointer}
 .status div.on{box-shadow:inset 0 0 0 1.5px var(--cc)}
 .status b{display:inline-flex;align-items:center;gap:6px}
-.status span.st{display:inline-flex;align-items:center;gap:6px;color:var(--mut);text-align:right}
+.status span.st{display:inline-flex;align-items:center;gap:6px;color:var(--mut)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .sub{font-size:14px;color:var(--mut);margin:2px 0 0}
-.rows{display:flex;flex-direction:column;gap:10px}
-.row{padding:8px 10px;border-radius:8px}
+.rows{display:flex;flex-direction:column;gap:4px}
+.row{padding:6px 8px;border-radius:8px}
 .row.me{background:var(--well);box-shadow:inset 0 0 0 1.5px var(--cc)}
-.rh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-bottom:5px}
-.rh>span:first-child{display:inline-flex;align-items:center;gap:8px;font-weight:700}
-.rh small{font-weight:400;font-size:13px;color:var(--mut)}
-.rh .nums{display:flex;gap:14px;font-size:13px;color:var(--mut)}
+.rh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 10px;margin-bottom:4px;font-size:14px}
+.rh>span:first-child{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-weight:700}
+.rh small{font-weight:400;font-size:12.5px;color:var(--mut);flex-basis:100%;padding-left:18px}
+.rh .nums{display:flex;gap:12px;font-size:12.5px;color:var(--mut)}
 .rh .nums b{color:var(--ink);font-weight:700}
-.row canvas{display:block;width:100%;height:24px}
-.row.grid canvas{height:16px}
-.colhead{display:flex;justify-content:flex-end;gap:14px;font-size:12px;color:var(--mut);padding:0 10px}
+.row canvas{display:block;width:100%;height:16px}
+.row.grid canvas{height:10px}
+.colhead{display:flex;justify-content:flex-end;gap:12px;font-size:11.5px;color:var(--mut);padding:0 10px}
 .axis{display:block;width:100%;height:18px;margin-top:2px}
-.verdict{margin:14px 0 0;font-size:15px;padding:12px 14px;border-left:3px solid var(--c-synod-leader);background:var(--well);border-radius:0 8px 8px 0}
+.verdict{margin:12px 0 0;font-size:14px;padding:12px 14px;border-left:3px solid var(--c-synod-leader);background:var(--well);border-radius:0 8px 8px 0}
 .lower{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px}
 .levers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 18px}
 .lev{display:flex;flex-direction:column;gap:4px}
@@ -80,22 +80,12 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .log li{padding:6px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px}
 .log li>span:first-child{color:var(--mut)}
 .pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--cc)}
-.walk{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-width:880px}
-.walk p{margin:0 0 10px}
-.steps{display:grid;gap:10px;margin:8px 0 0;padding:0;list-style:none}
-.steps li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
-.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;text-align:center}
-.tag.done{background:color-mix(in srgb,var(--hi) 18%,transparent);color:var(--ink)}
-.tag.wip{background:color-mix(in srgb,var(--lo) 25%,transparent);color:var(--ink)}
-.tag.next{background:var(--well);color:var(--mut)}
-.bars{display:grid;gap:6px;margin:10px 0}
-.bar{display:grid;grid-template-columns:170px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14px}
-.bar div{height:14px;border-radius:3px;background:var(--cc)}
-.bar span:last-child{text-align:right}
 a{color:var(--teal)}
 .foot{font-size:13px;color:var(--mut);margin:0}
+.foot{max-width:none}
+@media(max-width:1100px){.status{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:980px){.stage,.lower{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.card{padding:16px}.rh .nums{gap:10px;font-size:12px}.steps li{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:110px minmax(0,1fr) 56px;font-size:13px}.status{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.card{padding:16px}.rh .nums{gap:10px;font-size:12px}.status{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -103,7 +93,7 @@ a{color:var(--teal)}
   <header>
     <div>
       <h1>Blackout Atlas Live</h1>
-      <p class="lead">I study what happens to replicated data when a datacenter loses power. Protocols like Raft and Multi-Paxos stay correct by writing every vote to disk before they reply. That's affordable on a campus with generators, but at a battery-powered edge site it is a real energy cost, and when the save hardware misbehaves it turns into a correctness problem. I designed <b>SynodEnergy</b>, a Paxos-style protocol that treats power (full, on battery, off) as part of its state and saves once, when power is about to run out, instead of on every request. I specified it in TLA+, model-checked its safety, and compared it with Raft and Multi-Paxos in a datacenter simulator over 640 runs. This page replays that comparison live: four identical sites, the same power cuts, one protocol each.</p>
+      <p class="lead">I study what happens to replicated data when a datacenter loses power. Protocols like Raft and Multi-Paxos stay correct by writing every vote to disk before they reply. That's affordable on a campus with generators, but at a battery-powered edge site it is a real energy cost, and when the save hardware misbehaves it turns into a correctness problem. I designed <b>SynodEnergy</b>, a Paxos-style protocol that treats power (full, on battery, off) as part of its state and saves once, when power is about to run out, instead of on every request. I specified it in TLA+, model-checked its safety, and compared it with Raft and Multi-Paxos in a datacenter simulator over 640 runs. This page replays that comparison live: four identical sites, the same power cuts, one protocol each. The three figures are the headline. The scene and the timeline show where they come from, and the conditions further down let you test when the advantage holds and when it disappears.</p>
     </div>
     <div class="ctrls">
       <div class="seg" id="spdSeg" role="group" aria-label="Speed"></div>
@@ -147,43 +137,7 @@ a{color:var(--teal)}
     <div class="card"><h2>What just happened</h2><ul class="log" id="log" style="margin-top:8px"></ul></div>
   </section>
 
-  <section class="card walk" aria-labelledby="walkh">
-    <h2 id="walkh">A walkthrough of the project</h2>
-
-    <div>
-      <h3>The question</h3>
-      <p>When a server loses power mid-protocol it can come back having forgotten what it voted for. In consensus, a forgotten vote is how two different values get decided for the same slot. Every mainstream protocol avoids this the same way: persist before you reply. My question is whether you can move that cost to the one moment it matters, the power failure itself, using storage that can finish a write on its residual energy, and still prove the protocol safe. And if you can, does it buy anything you could measure, like longer runtime on a battery?</p>
-    </div>
-
-    <div>
-      <h3>Where each piece stands</h3>
-      <ul class="steps">
-        <li><span class="tag done">Done</span><span><b>TLA+ specification.</b> Nodes have an energy level (high, low, off), can lose volatile state, and save to power-loss-protected storage that can also fail or tear. With leader election added, all six safety invariants hold over 615,556 distinct states (3 nodes, 2 values).</span></li>
-        <li><span class="tag wip">In progress</span><span><b>Liveness.</b> I'm adding the eventual-stability (GST) assumption so I can state termination honestly: if the power eventually stops failing, it decides. A full liveness check takes about two hours, so I'm finishing the spec changes first.</span></li>
-        <li><span class="tag done">Done</span><span><b>Datacenter simulator.</b> A discrete-event simulator in Python: utility grid, generator, rack batteries, boot times, network delay, disk latency, torn writes. 4 site profiles × 4 protocols × 4 storage rules × 10 seeds, one simulated hour each, 640 runs. Sample traces are checked against the TLA+ spec with TLC, so the simulator can't quietly drift from what I proved.</span></li>
-        <li><span class="tag next">Next</span><span><b>Rust implementation.</b> Planned to grow directly out of the spec: first a state explorer that reproduces TLC's counts, then real checksummed storage with fault injection, then nodes as separate processes.</span></li>
-      </ul>
-    </div>
-
-    <div>
-      <h3>What the results say</h3>
-      <p>Runs (out of 160 per protocol, all sites and storage rules) where a request was decided two different ways:</p>
-      <div class="bars" id="unsafeBars"></div>
-      <p>The honest reading: <b>if the save-at-power-loss hardware always works, every protocol is safe</b> (0 of 160 runs), and Raft is about as cheap as SynodEnergy. The difference is what happens when it doesn't. When 1 save in 10 fails, or there is no such hardware, Raft and Multi-Paxos only stay safe by going back to writing every request, which roughly doubles their energy per request at an edge site (27.8 and 31.7 mJ against 13.5). SynodEnergy with a leader stays safe without that. Plain SynodEnergy, without a leader, is cheaper still but not safe enough, which is why the leader matters.</p>
-    </div>
-
-    <div>
-      <h3>What I'm not claiming yet</h3>
-      <p>The energy figures are nominal (5 mJ per disk write, 0.2 mJ per message), good for comparing protocols but not watts on a meter. Failure rates are set far above any real site so an hour of simulation sees many outages. The runtime gain on this page depends on how much of a rack's power goes to replication, which is a lever here, not a measurement. And I haven't yet compared against group commit, where production Raft batches many requests into one disk write; that is the strongest baseline and the first one I'd add.</p>
-    </div>
-
-    <div>
-      <h3>Where I'd value your input</h3>
-      <p>I'd like to measure real disk-write energy on edge-class hardware, run the Rust implementation against injected power faults, and extend the spec to message passing and multiple ballots. I'd especially welcome a view on whether the batteries-and-edge framing is the right venue for this, or whether the stronger contribution is the verification method: a spec, a simulator checked against it, and an implementation grown from both.</p>
-    </div>
-
-    <p class="foot">Measured results for all 640 runs: <a href="https://claude.ai/artifact/Ffe4EqJ8eHGfHDgLAHPytK">Blackout Atlas</a>. In this live view a second is a minute, messages are slowed so you can see them, and conflict odds are scaled up so they show within minutes; the scoreboard figures come from the measured runs.</p>
-  </section>
+  <p class="foot">Measured results for all 640 runs: <a href="https://claude.ai/artifact/Ffe4EqJ8eHGfHDgLAHPytK">Blackout Atlas</a>. In this live view a second is a minute, messages are slowed so you can see them, and conflict odds are scaled up so they show within minutes; the figures in the cards and rows come from the measured runs.</p>
 </div>
 
 <script>
@@ -326,7 +280,7 @@ const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('scene');
 const C30=Math.cos(Math.PI/6);
 let W=0,H=0,dpr=1,cam={x:0,y:-2,s:16},camT={x:0,y:-2,s:16};
 const P=(x,y,z)=>[((x-y)*C30-cam.x)*cam.s+W/2,(((x+y)*.5-z)-cam.y)*cam.s+H/2];
-function target(){if(focus<0){const s=Math.min(W/34,H/27);camT={x:0,y:-1.2,s}}
+function target(){if(focus<0){const s=Math.min(W/44,H/27.5);camT={x:0,y:0,s}}
  else{const[cx,cy]=POS[focus];camT={x:(cx-cy)*C30,y:(cx+cy)*.5-1.6,s:Math.min(W/13,H/11)}}}
 function resize(){dpr=Math.min(2,window.devicePixelRatio||1);const r=stage.getBoundingClientRect();W=r.width;H=r.height;
  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);target();cam={...camT};frame();if(typeof drawTL=='function')drawTL()}
@@ -491,8 +445,6 @@ function paintStatic(){const M=PL.map(k=>k.M),me=M[3],cur=[0,1].map(i=>({i,...M[
  $('verdict').innerHTML=verdict();
  $('how').textContent=SITE().gen?'Power switches on its own, never because of the protocol: grid fails, batteries take over at once, generators start after about a minute and run until the grid returns or the fuel runs out, then the site moves back to mains. The protocol sets the energy per request, so it sets how long the fuel and batteries last.'
   :'Power switches on its own, never because of the protocol: grid fails, batteries take over at once, and with no generator the racks run until the batteries are empty; when the grid returns they boot and rejoin. The protocol sets the energy per request, so it sets how long the batteries last.'}
-/* totals across all sites and storage rules, from the measured table */
-$('unsafeBars').innerHTML=[3,0,1,2].map(i=>{const[p,n]=PROTOS[i],u=RAW.filter(r=>r[1]==p).reduce((a,r)=>a+r[3],0);return`<div class="bar" style="--cc:var(--c-${p})"><span>${esc(n)}</span><div style="width:${Math.max(.8,u/160*100)}%"></div><span class="mono">${u} of 160</span></div>`}).join('');
 
 /* ---------- controls ---------- */
 function buildLevers(){$('levers').innerHTML=LEVERS.map(L=>`<div class="lev" data-k="${L.k}"><span id="lv-${L.k}">${esc(L.l)}</span><div class="seg" role="group" aria-labelledby="lv-${L.k}">${L.o.map(([v,t])=>`<button data-v="${v}">${esc(t)}</button>`).join('')}</div></div>`).join('');
