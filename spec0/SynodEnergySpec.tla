@@ -132,11 +132,12 @@ VARIABLES
     regime,        \* global environment condition: "Good" (grid up) or "Bad"
     stable,        \* node -> last flushed vote (NULL until flushed)
     trueVote,      \* GHOST/spec-only: node -> the value it actually, honestly
-    leader,	   \* leader variable
-    proposal	   \* proposal var: suggest which node is selected as leader
                    \* last voted for via Vote. Never touched by any other
                    \* action - not part of the real system, exists only so
                    \* Validity can check vote[n] against ground truth.
+    leader,        \* current leader, or NULL
+    proposal,      \* the value the leader wants decided, or NULL
+    gst            \* TRUE once the environment has stabilised (GST)
 
 vars == <<vote, maxBal, energy, decided, decisionVal, regime, stable, trueVote, leader, proposal, gst>>
 
@@ -155,8 +156,8 @@ TypeOK ==
     /\ regime \in Regimes
     /\ stable \in [Node -> Value \cup {NULL, CORRUPT}]
     /\ trueVote \in [Node -> Value \cup {NULL}]
-    /\ leader  \in [Node  \cup {NULL}]	
-    /\ proposal  \in [Value  \cup {NULL}]
+    /\ leader  \in Node  \cup {NULL}
+    /\ proposal  \in Value  \cup {NULL}
 
 (*
     Init defines the initial state.
@@ -177,6 +178,8 @@ Init ==
     /\ regime      = "Bad"
     /\ stable      = [n \in Node |-> NULL]
     /\ trueVote    = [n \in Node |-> NULL]
+    /\ leader      = NULL
+    /\ proposal    = NULL
 
 Powered(n) == energy[n] # "Off"
 
@@ -218,7 +221,7 @@ EnergyStep(n) ==
             /\ vote' = [vote EXCEPT ![n] = NULL]
             /\ maxBal' = [maxBal EXCEPT ![n] = 0]
        ELSE UNCHANGED <<vote, maxBal, stable>>
-    /\ IF energy'[n] = "off" /\ leader = n
+    /\ IF energy'[n] = "Off" /\ leader = n
     	THEN /\ leader' = NULL
 	     /\ proposal' = NULL
 	ELSE UNCHANGED <<leader, proposal>>
@@ -244,7 +247,7 @@ EnergyUp(n) ==
        THEN /\ vote' = [vote EXCEPT ![n] = LastGoodVote(n)]
             /\ maxBal' = [maxBal EXCEPT ![n] = IF LastGoodVote(n) = NULL THEN 0 ELSE 1]
        ELSE UNCHANGED <<vote, maxBal>>
-    /\ UNCHANGED <<decided, decisionVal, regime, stable, trueVote, leader, proposal>>
+    /\ UNCHANGED <<decided, decisionVal, regime, stable, trueVote, leader, proposal, gst>>
 
 EnterGood ==
     /\ regime = "Bad"
@@ -301,6 +304,33 @@ FlushSilentCorrupt(n) ==
          stable' = [stable EXCEPT ![n] = v2]
     /\ UNCHANGED <<vote, maxBal, energy, decided, decisionVal, regime, trueVote, leader, proposal, gst>>
 
+(*
+*)
+
+Seen(Q) == {vote[m] : m \in Q} \ {NULL}
+
+BecomeLeader(n) ==
+	/\ leader = NULL
+	/\ Powered(n)
+	/\ \E Q \in SUBSET Node :       \* TLC tries every Q
+		/\ n \in Q
+		/\ Cardinality(Q) >= Quorum  	\* Q is a majority
+		/\ \A m \in Q: Powered(m) 	\* every member of Q is powered
+		/\ \E v \in Value:
+			/\ (Seen(Q) # {} => v \in Seen(Q))			\* phase-1 rule
+			/\ proposal'= v 	\* phase-1 rule
+	/\ leader' = n 
+	/\ UNCHANGED <<vote, maxBal, energy, decided, decisionVal, regime, stable, trueVote, gst>>
+
+(*
+*)
+
+ReachGST ==
+    /\ ~gst 	\* only once
+    /\ gst' =TRUE
+    /\ UNCHANGED <<vote, maxBal, energy, decided, decisionVal, regime, stable, trueVote, leader, proposal>>
+
+
 Next ==
     \/ (\E n \in Node, v \in Value : Vote(n, v))
     \/ Decide
@@ -312,31 +342,10 @@ Next ==
     \/ (\E n \in Node : FlushSilentCorrupt(n))
     \/ EnterGood
     \/ EnterBad
-(*
-*)
-
-BecomeLeader(n) ==
-	/\ leader = NULL
-	/\ Powered(n)
-	/\ \E Q \in SUBSET Node :       \* TLC tries every Q
-		/\ n \in Q
-		/\ Cardinality(Q) >= Quorum  	\* Q is a majority
-		/\ \A m \in Q: Powered(m) 	\* every member of Q is powered
-		/\ \E v \in Value:
-			/\ 			\* phase-1 rule
-			/\ proposal'= v 	\* phase-1 rule
-	/\ leader' = n 
-	/\ UNCHANGED <<vote, maxBal, energy, decided, decisionVal, regime, stable, trueVote, gst>>
-
+    \/ ReachGST
 
 (*
 *)
-ReachGST ==
-    /\ ~gst
-    /\ gst' =TRUE
-    /\ UNCHANGED <<vote, maxBal, energy, decided, decisionVal, regime, stable, trueVote, leader, proposal>>
-
-
 (*
     NOTE on WF_vars(EnterGood): this guarantees EnterGood eventually fires
     if it stays continuously enabled (i.e., the system doesn't stay in Bad
@@ -347,6 +356,7 @@ ReachGST ==
 *)
 
 Fairness ==
+    /\ WF_vars(ReachGST)                       \* the env eventually stabilizes
     /\ WF_vars(EnterGood)                       \* grid recovers if stuck in Bad
     /\ SF_vars(Decide)                          \* a formed quorum eventually decides
     /\ SF_vars(\E n \in Node: BecomeLeader(n))   \* a node eventually leads
