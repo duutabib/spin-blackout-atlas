@@ -1,5 +1,11 @@
 # Blackout Atlas: SynodEnergy
 
+**[▶ Open the live simulation](https://duutabib.github.io/spin-blackout-atlas/live.html)** · [Measured results](https://duutabib.github.io/spin-blackout-atlas/)
+
+[![Blackout Atlas Live: four identical datacenter sites, one protocol each, during the same grid outage. SynodEnergy + leader is still serving on battery while Raft and Multi-Paxos have lost their majority.](assets/blackout-atlas-live.png)](https://duutabib.github.io/spin-blackout-atlas/live.html)
+
+*Ten minutes into a grid outage: SynodEnergy + leader (blue) still serves requests on battery, while Raft, Multi-Paxos and plain SynodEnergy have lost their majority. Cut the grid yourself, change the site and the storage rule, and watch which protocol keeps going.*
+
 A TLA+ specification of an energy-aware consensus protocol, a datacenter simulator
 that compares it with Raft and Multi-Paxos under power failures, and two web pages
 that present the results.
@@ -14,8 +20,8 @@ Does that keep the system safe, and what does it cost?
 
 | Page | What it shows | View |
 |---|---|---|
-| Measured results | Headline figures, per-site comparison, all 640 runs as dots, and a briefing on current systems and what changes | [claude.ai](https://claude.ai/artifact/Ffe4EqJ8eHGfHDgLAHPytK), or `docs/index.html` |
-| Live simulation | Isometric scene of a substation feeding four datacenters. Racks change state as power fails, messages move between nodes in the protocol's colour, and you can click to zoom into a site | [claude.ai](https://claude.ai/artifact/4MoakoX9tAU97fzrXqFk16), or `docs/live.html` |
+| Measured results | Headline figures, per-site comparison, all 640 runs as dots, and a briefing on current systems and what changes | [open](https://duutabib.github.io/spin-blackout-atlas/), or `docs/index.html` |
+| Live simulation | Isometric scene of a substation feeding four datacenters. Racks change state as power fails, messages move between nodes in the protocol's colour, and you can click to zoom into a site | [open](https://duutabib.github.io/spin-blackout-atlas/live.html), or `docs/live.html` |
 
 The files in `docs/` are standalone copies built from the sources in
 `simulations/datacenter/viz/` (`atlas.html`, `live.html`) by
@@ -56,10 +62,11 @@ simulations/datacenter/viz/       Blackout Bench viewer, and the two Blackout At
 docs/                             standalone builds of the Blackout Atlas pages
 ```
 
-**Spec status:** `spec0/SynodEnergySpec.tla` is mid-way through the Part B
-(GST) changes and does not parse yet. `spec0/GST.md`, Step 0, lists the
-remaining fixes. A version with them applied passes all six safety invariants
-over 615,556 distinct states.
+**Spec status:** `spec0/SynodEnergySpec.tla` parses and passes the safety
+invariants (TypeOK, SafetyInv, AgreementInv, Validity) over 615,556 distinct
+states, depth 25. `Termination` still fails: TLC finds a loop after GST in which
+nodes keep losing power, because no action reads `gst` yet. The fix (guard
+`EnterBad` and `EnergyStep` with `~gst`) is described in `spec0/GST.md`.
 
 ## Running things
 
